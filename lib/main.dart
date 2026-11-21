@@ -12,9 +12,6 @@ import 'state/notes_controller.dart';
 import 'state/settings_controller.dart';
 
 Future<void> main() async {
-  // The storage has to be open before the first frame: reading the saved
-  // appearance after `runApp` would paint one light frame and then repaint
-  // dark, which is the flicker everybody notices on a cold start.
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStore.init();
 
@@ -43,15 +40,7 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
 
   @override
   Widget build(BuildContext context) {
-    // The cart provider sits above MaterialApp, so every route pushed by the
-    // navigator — including the ones that open on top of a tab — finds the
-    // same CartProvider instance. `create` builds it once for the life of the
-    // app and disposes it for us.
-    //
-    // DataStore joins it: one object holding what the server answered, shared
-    // the same way. It is the singleton, so the models that have no context
-    // (a cart line looking up its tour) read the very same data.
-    return ChangeNotifierProvider<CartProvider>(
+  return ChangeNotifierProvider<CartProvider>(
       create: (BuildContext context) => CartProvider(),
       child: ChangeNotifierProvider<DataStore>.value(
         value: DataStore.instance,
