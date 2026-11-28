@@ -86,6 +86,28 @@ class ApiClient {
     return response;
   }
 
+  Future<Map<String, dynamic>> put(
+    String path, {
+    Map<String, Object?> body = const <String, Object?>{},
+  }) async {
+    final Object? response = await _send('PUT', path, body: body);
+    if (response is! Map<String, dynamic>) {
+      throw const ApiException('The server sent something unexpected.');
+    }
+    return response;
+  }
+
+  Future<Map<String, dynamic>> patch(
+    String path, {
+    Map<String, Object?> body = const <String, Object?>{},
+  }) async {
+    final Object? response = await _send('PATCH', path, body: body);
+    if (response is! Map<String, dynamic>) {
+      throw const ApiException('The server sent something unexpected.');
+    }
+    return response;
+  }
+
   Future<List<Map<String, dynamic>>> postList(
     String path, {
     Map<String, Object?> body = const <String, Object?>{},
@@ -98,6 +120,22 @@ class ApiClient {
   }
 
   Future<void> delete(String path) => _send('DELETE', path);
+
+  /// A DELETE that answers with the record it changed, the way cancelling a
+  /// booking returns it with its new status.
+  Future<Map<String, dynamic>> deleteObject(String path) async {
+    final Object? response = await _send('DELETE', path);
+    if (response is! Map<String, dynamic>) {
+      throw const ApiException('The server sent something unexpected.');
+    }
+    return response;
+  }
+
+  /// Where this API lives, without the `/api` suffix — what a stored upload
+  /// path has to be resolved against.
+  String get host => baseUrl.endsWith('/api')
+      ? baseUrl.substring(0, baseUrl.length - 4)
+      : baseUrl;
 
   Future<Object?> _send(
     String method,

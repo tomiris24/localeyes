@@ -6,6 +6,11 @@ const { Schema } = mongoose;
 const meetupRequestSchema = new Schema(
   {
     localId: { type: String, required: true, index: true },
+
+    // Set when the request came from a signed-in account, so the traveller
+    // can see what they sent and the local knows who is asking.
+    travellerId: { type: String, index: true, default: null },
+
     travellerName: { type: String, required: true },
     when: String,
     meetingPlace: String,

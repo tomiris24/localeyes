@@ -1,4 +1,9 @@
+import '../models/account.dart';
+import '../models/json.dart';
+import '../models/booking.dart';
 import '../models/catalog_item.dart';
+import '../models/meetup.dart';
+import '../models/message.dart';
 import '../models/local_person.dart';
 import '../models/spot.dart';
 import '../models/taxonomy.dart';
@@ -17,16 +22,32 @@ class LocalEyesApi {
 
   String get baseUrl => _client.baseUrl;
 
-  Future<List<Tour>> fetchTours({String? category, String? query}) async {
+  Future<List<Tour>> fetchTours({
+    String? category,
+    String? query,
+    String? ownerId,
+  }) async {
     final List<Map<String, dynamic>> body = await _client.getList(
       '/tours',
       query: <String, String>{
         if (category != null && category != 'All') 'category': category,
         if (query != null && query.isNotEmpty) 'q': query,
+        if (ownerId != null && ownerId.isNotEmpty) 'ownerId': ownerId,
       },
     );
     return body.map(Tour.fromJson).toList();
   }
+
+  /// Publishes a tour. The server fills in the guide block from the signed-in
+  /// account, so a tour cannot claim to be run by somebody else.
+  Future<Tour> createTour(Tour tour) async =>
+      Tour.fromJson(await _client.post('/tours', body: tour.toEditJson()));
+
+  Future<Tour> updateTour(Tour tour) async => Tour.fromJson(
+    await _client.put('/tours/${tour.id}', body: tour.toEditJson()),
+  );
+
+  Future<void> deleteTour(String id) => _client.delete('/tours/$id');
 
   Future<Tour> fetchTour(String id) async =>
       Tour.fromJson(await _client.getObject('/tours/$id'));
@@ -79,20 +100,190 @@ class LocalEyesApi {
         ),
       );
 
-  /// Sends the meetup form. The local answers it in a later milestone.
-  Future<void> sendMeetupRequest({
+  // --- The signed-in account ---------------------------------------------
+
+  /// The bookmark lists, kept on the account so a new phone finds them again.
+  Future<void> saveSaved({
+    required Set<String> tourIds,
+    required Set<String> localIds,
+  }) async {
+    await _client.put(
+      '/me/saved',
+      body: <String, Object?>{
+        'tourIds': tourIds.toList(),
+        'localIds': localIds.toList(),
+      },
+    );
+  }
+
+  Future<Account> updateAccount({
+    String? name,
+    List<String>? interests,
+    String? bio,
+    List<String>? languages,
+  }) async {
+    final Map<String, dynamic> body = await _client.patch(
+      '/me',
+      body: <String, Object?>{
+        'name': ?name,
+        'interests': ?interests,
+        'bio': ?bio,
+        'languages': ?languages,
+      },
+    );
+    return Account.fromJson(
+      body['user'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+    );
+  }
+
+  // --- Reviews, chat and photographs --------------------------------------
+
+  /// Leaves a review. The server checks there is a confirmed booking behind
+  /// it, which is what makes the ratings in this app worth reading.
+  Future<Tour> addReview(
+    String tourId, {
+    required int rating,
+    required String text,
+    String country = '',
+  }) async => Tour.fromJson(
+    await _client.post(
+      '/tours/$tourId/reviews',
+      body: <String, Object?>{
+        'rating': rating,
+        'text': text,
+        'country': country,
+      },
+    ),
+  );
+
+  /// The traveller calls their own request off.
+  Future<Booking> cancelBooking(String id) async =>
+      Booking.fromJson(await _client.deleteObject('/bookings/$id'));
+
+  Future<List<ChatThread>> fetchChats() async {
+    final List<Map<String, dynamic>> body = await _client.getList('/chats');
+    return body.map(ChatThread.fromJson).toList();
+  }
+
+  Future<List<Message>> fetchMessages(String peerId) async {
+    final List<Map<String, dynamic>> body = await _client.getList(
+      '/chats/$peerId',
+    );
+    return body.map(Message.fromJson).toList();
+  }
+
+  Future<Message> sendMessage(String peerId, String text) async =>
+      Message.fromJson(
+        await _client.post(
+          '/chats/$peerId',
+          body: <String, Object?>{'text': text},
+        ),
+      );
+
+  /// Uploads a photograph and returns the path to store on the tour.
+  Future<String> uploadPhoto({
+    required String base64Data,
+    required String contentType,
+  }) async {
+    final Map<String, dynamic> body = await _client.post(
+      '/uploads',
+      body: <String, Object?>{'data': base64Data, 'contentType': contentType},
+    );
+    return asString(body['path']);
+  }
+
+  /// One line in the funnel. See [Analytics] for what may be sent.
+  Future<void> trackEvent(String name, Map<String, String> props) async {
+    await _client.post(
+      '/events',
+      body: <String, Object?>{'name': name, 'props': props},
+    );
+  }
+
+  /// The right to be forgotten: the account and everything that points at it.
+  Future<void> deleteAccount() => _client.delete('/me');
+
+  // --- Bookings -----------------------------------------------------------
+
+  /// What the cart sends: one request per tour in it. The server reads the
+  /// price off the tour, so the phone cannot name its own.
+  Future<List<Booking>> requestBookings(
+    List<Map<String, Object?>> items,
+  ) async {
+    final List<Map<String, dynamic>> body = await _client.postList(
+      '/bookings',
+      body: <String, Object?>{'items': items},
+    );
+    return body.map(Booking.fromJson).toList();
+  }
+
+  Future<List<Booking>> fetchMyBookings() async {
+    final List<Map<String, dynamic>> body = await _client.getList(
+      '/me/bookings',
+    );
+    return body.map(Booking.fromJson).toList();
+  }
+
+  /// What came in for the tours this guide runs.
+  Future<List<Booking>> fetchIncomingBookings() async {
+    final List<Map<String, dynamic>> body = await _client.getList(
+      '/me/bookings/incoming',
+    );
+    return body.map(Booking.fromJson).toList();
+  }
+
+  Future<Booking> setBookingStatus(String id, BookingStatus status) async =>
+      Booking.fromJson(
+        await _client.patch(
+          '/bookings/$id',
+          body: <String, Object?>{'status': status.name},
+        ),
+      );
+
+  // --- Meetups ------------------------------------------------------------
+
+  Future<List<Meetup>> fetchMyMeetups() async {
+    final List<Map<String, dynamic>> body = await _client.getList(
+      '/me/meetups',
+    );
+    return body.map(Meetup.fromJson).toList();
+  }
+
+  Future<List<Meetup>> fetchIncomingMeetups() async {
+    final List<Map<String, dynamic>> body = await _client.getList(
+      '/me/meetups/incoming',
+    );
+    return body.map(Meetup.fromJson).toList();
+  }
+
+  Future<Meetup> setMeetupStatus(String id, MeetupStatus status) async =>
+      Meetup.fromJson(
+        await _client.patch(
+          '/meetups/$id',
+          body: <String, Object?>{'status': status.name},
+        ),
+      );
+
+  /// "Become a local": publishes the profile the Locals tab lists.
+  Future<LocalPerson> publishLocalProfile(Map<String, Object?> profile) async =>
+      LocalPerson.fromJson(await _client.put('/me/local', body: profile));
+
+  /// Sends the meetup form. The local answers it from their own profile.
+  Future<Meetup> sendMeetupRequest({
     required String localId,
     required String travellerName,
     required String when,
     required String meetingPlace,
     required String message,
-  }) => _client.post(
-    '/locals/$localId/meetups',
-    body: <String, Object?>{
-      'travellerName': travellerName,
-      'when': when,
-      'meetingPlace': meetingPlace,
-      'message': message,
-    },
+  }) async => Meetup.fromJson(
+    await _client.post(
+      '/locals/$localId/meetups',
+      body: <String, Object?>{
+        'travellerName': travellerName,
+        'when': when,
+        'meetingPlace': meetingPlace,
+        'message': message,
+      },
+    ),
   );
 }

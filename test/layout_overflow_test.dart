@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 
+import 'package:localeyes/bloc/cart/cart_bloc.dart';
 import 'package:localeyes/main.dart';
 import 'package:localeyes/models/tour.dart';
 import 'package:localeyes/screens/profile_screen.dart';
 import 'package:localeyes/screens/tour_detail_screen.dart';
 import 'package:localeyes/state/app_state.dart';
-import 'package:localeyes/state/cart_provider.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
+import 'package:localeyes/widgets/cart_badge_button.dart';
 import 'package:localeyes/widgets/tour_card.dart';
 
 import 'fixtures/seed_data.dart';
@@ -30,10 +31,10 @@ Future<void> _setSize(WidgetTester tester, Size size) async {
 }
 
 /// One detail screen with the two things it reads from above it: the saved
-/// tours (AppScope) and the cart (ChangeNotifierProvider), exactly as
-/// `main.dart` stacks them.
-Widget _detail(Tour tour) => ChangeNotifierProvider<CartProvider>(
-  create: (BuildContext context) => CartProvider(),
+/// tours (AppScope) and the cart (BlocProvider), exactly as `main.dart`
+/// stacks them.
+Widget _detail(Tour tour) => BlocProvider<CartBloc>(
+  create: (BuildContext context) => CartBloc(),
   child: AppScope(
     notifier: AppState(),
     child: MaterialApp(home: TourDetailScreen(tour: tour)),
@@ -76,10 +77,23 @@ Future<void> _openSaved(WidgetTester tester) async {
 ///
 /// The feed opens on a photograph now, so the first card starts below the
 /// fold on a phone: it has to be scrolled into view before it can be tapped.
-Future<void> _tapFirstTour(WidgetTester tester) async {
+/// Brings the tour feed on screen and returns the first card in it.
+///
+/// The feed sits below the greeting, the categories and the "For you" row, so
+/// on a phone it is not built until the page is scrolled.
+Future<Finder> _firstTourCard(WidgetTester tester) async {
+  for (int i = 0; i < 20 && find.byType(TourCard).evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await tester.pumpAndSettle();
+  }
   final Finder card = find.byType(TourCard).first;
   await tester.ensureVisible(card);
   await tester.pumpAndSettle();
+  return card;
+}
+
+Future<void> _tapFirstTour(WidgetTester tester) async {
+  final Finder card = await _firstTourCard(tester);
   await tester.tap(card);
   await tester.pumpAndSettle();
 }
@@ -162,7 +176,17 @@ void main() {
       await tester.pumpWidget(const LocalEyesApp());
       await tester.pumpAndSettle();
 
-      // One tour is bookmarked in the demo data.
+      // Nothing is saved on a fresh account: the bookmark on a card is what
+      // puts a tour on the list.
+      final Finder card = await _firstTourCard(tester);
+      await tester.tap(
+        find.descendant(
+          of: card,
+          matching: find.byIcon(Icons.bookmark_outline_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+
       await _openSaved(tester);
       expect(find.byType(TourCard), findsOneWidget);
 
@@ -214,6 +238,13 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
+      // The feed scrolls as a whole, so the bar with the cart is above the
+      // fold after the drag that reached the card.
+      await tester.dragUntilVisible(
+        find.byType(CartBadgeButton),
+        find.byType(Scrollable).first,
+        const Offset(0, 200),
+      );
       expect(find.text('1'), findsOneWidget);
     });
   });

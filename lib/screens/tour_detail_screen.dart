@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../bloc/cart/cart_bloc.dart';
 import '../core/app_theme.dart';
+import '../data/analytics.dart';
 import '../models/cart_item.dart';
 import '../models/review.dart';
 import '../models/tour.dart';
 import '../state/app_state.dart';
-import '../state/cart_provider.dart';
 import '../widgets/avatar_circle.dart';
 import '../widgets/booking_bar.dart';
 import '../widgets/cover_header.dart';
@@ -17,6 +18,8 @@ import '../widgets/rating_stars.dart';
 import '../widgets/section_header.dart';
 import '../widgets/tag_chip.dart';
 import 'cart_screen.dart';
+import 'chat_screen.dart';
+import 'guide_profile_screen.dart';
 
 /// Detail screen of one tour — the "item detail" screen of the app.
 ///
@@ -52,6 +55,14 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   Tour get _tour => widget.tour;
 
   @override
+  void initState() {
+    super.initState();
+    Analytics.track('tour_viewed', <String, String>{
+      'category': widget.tour.category,
+    });
+  }
+
+  @override
   void didUpdateWidget(TourDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     // If the screen is reused for another tour, reset the booking options.
@@ -74,10 +85,12 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   }
 
   void _addToCart() {
-    // `read`: this is a callback, it needs the cart to write to it, not a
-    // subscription. The button above rebuilds through `watch` in [build].
-    context.read<CartProvider>().add(
-      CartItem(tourId: _tour.id, guests: _guests, date: _selectedDate),
+    // `read`: a callback only dispatches the event; the bar above rebuilds
+    // from the state the bloc emits.
+    context.read<CartBloc>().add(
+      AddTourEvent(
+        CartItem(tourId: _tour.id, guests: _guests, date: _selectedDate),
+      ),
     );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -107,8 +120,8 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     final bool isSaved = app.isSaved(_tour.id);
     // One boolean out of the cart: the bar says "Add to cart" or "Update cart"
     // and follows a removal made on the cart screen.
-    final bool inCart = context.select<CartProvider, bool>(
-      (CartProvider cart) => cart.contains(_tour.id),
+    final bool inCart = context.select<CartBloc, bool>(
+      (CartBloc cart) => cart.state.contains(_tour.id),
     );
 
     return Scaffold(
@@ -327,7 +340,25 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
       const SizedBox(height: AppSpacing.md),
       GuideStrip(
         guide: _tour.guide,
-        onMessage: () => _showMessage('Chat opens in Milestone 2'),
+        onMessage: () => _tour.ownerId.isEmpty
+            ? _showMessage(
+                'This is one of the demo tours — there is no account behind '
+                'it to message.',
+              )
+            : Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) => ChatScreen(
+                    peerId: _tour.ownerId,
+                    peerName: _tour.guide.name,
+                  ),
+                ),
+              ),
+        onOpenProfile: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (BuildContext context) =>
+                GuideProfileScreen(guide: _tour.guide),
+          ),
+        ),
       ),
       const SizedBox(height: AppSpacing.xl),
       const SectionHeader(title: 'Pick a date'),

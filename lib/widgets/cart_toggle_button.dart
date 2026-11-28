@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../bloc/cart/cart_bloc.dart';
 import '../core/app_theme.dart';
 import '../models/tour.dart';
-import '../state/cart_provider.dart';
 
 /// The "Add to cart" toggle that sits on every tour card.
 ///
 /// It has no `bool` of its own: whether it reads "Add to cart" or "In cart"
-/// comes straight from [CartProvider]. That is why deleting a tour on the cart
+/// comes straight from [CartBloc]. That is why deleting a tour on the cart
 /// screen flips this button back by itself — there is no second copy of the
 /// truth to keep in sync.
 ///
@@ -31,26 +31,32 @@ class CartToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // `select` narrows the subscription to one boolean: this button rebuilds
-    // when *its* tour goes in or out of the cart, and sits still when another
-    // card changes.
-    final bool inCart = context.select<CartProvider, bool>(
-      (CartProvider cart) => cart.contains(tour.id),
+    // `BlocSelector` narrows the subscription to one boolean: this button
+    // rebuilds when *its* tour goes in or out of the cart, and sits still
+    // when another card changes.
+    return BlocSelector<CartBloc, CartState, bool>(
+      selector: (CartState cart) => cart.contains(tour.id),
+      builder: (BuildContext context, bool inCart) =>
+          _toggle(context, inCart: inCart),
     );
+  }
 
+  Widget _toggle(BuildContext context, {required bool inCart}) {
     void onPressed() {
-      // `read`, not `watch`: a callback only needs the object to call a method
-      // on, and subscribing here would rebuild the button for nothing.
-      final bool added = context.read<CartProvider>().toggle(tour);
+      // One tap, one event: the bloc decides what the cart becomes, the
+      // button only says what happened.
+      context.read<CartBloc>().add(
+        inCart ? RemoveTourEvent(tour.id) : AddTourEvent.quick(tour),
+      );
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             duration: const Duration(milliseconds: 1400),
             content: Text(
-              added
-                  ? '${tour.title} added to cart'
-                  : '${tour.title} removed from cart',
+              inCart
+                  ? '${tour.title} removed from cart'
+                  : '${tour.title} added to cart',
             ),
           ),
         );

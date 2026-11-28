@@ -51,6 +51,7 @@ class TourFacts {
 class Tour {
   const Tour({
     required this.id,
+    this.ownerId = '',
     required this.title,
     required this.area,
     required this.image,
@@ -73,6 +74,7 @@ class Tour {
 
   factory Tour.fromJson(Map<String, dynamic> json) => Tour(
     id: asString(json['id']),
+    ownerId: asString(json['ownerId']),
     title: asString(json['title'], 'Untitled tour'),
     area: asString(json['area']),
     image: asString(json['image']),
@@ -94,6 +96,11 @@ class Tour {
   );
 
   final String id;
+
+  /// The account that published it. Empty on the seeded demo tours, which is
+  /// what makes them read-only.
+  final String ownerId;
+
   final String title;
   final String area;
   final String image;
@@ -114,6 +121,41 @@ class Tour {
   final int maxGuests;
 
   bool get isTopRated => rating >= 4.9;
+
+  bool isOwnedBy(String accountId) =>
+      ownerId.isNotEmpty && ownerId == accountId;
+
+  /// What a guide's form sends. The id, the owner, the guide block and the
+  /// ratings are the server's business and are deliberately left out.
+  Map<String, Object?> toEditJson() => <String, Object?>{
+    'title': title,
+    'area': area,
+    'image': image,
+    'imageCredit': imageCredit,
+    'category': category,
+    'pricePerPerson': pricePerPerson,
+    'duration': duration,
+    'tags': tags,
+    'summary': summary,
+    'included': included,
+    'route': <Map<String, Object?>>[
+      for (final RouteStop stop in route)
+        <String, Object?>{
+          'time': stop.time,
+          'title': stop.title,
+          'note': stop.note,
+        },
+    ],
+    'facts': <String, Object?>{
+      'difficulty': facts.difficulty,
+      'walkingTime': facts.walkingTime,
+      'groupSize': facts.groupSize,
+      'languageLevel': facts.languageLevel,
+      'meetingPoint': facts.meetingPoint,
+    },
+    'availableDates': availableDates,
+    'maxGuests': maxGuests,
+  };
 
   double totalFor(int guests) => pricePerPerson * guests;
 }

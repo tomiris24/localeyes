@@ -26,6 +26,7 @@ authRouter.post('/register', async (req, res) => {
   }
 
   const user = await User.create({
+    acceptedTermsAt: req.body?.acceptedTerms ? new Date() : null,
     name: String(name).trim(),
     email: String(email).toLowerCase().trim(),
     passwordHash: await bcrypt.hash(String(password), 10),

@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api_client.dart';
+import '../data/analytics.dart';
 import '../data/auth_api.dart';
+import '../data/localeyes_api.dart';
 import '../data/local_store.dart';
 import '../models/account.dart';
 
@@ -11,16 +13,16 @@ enum AuthStatus { unknown, signedOut, signedIn }
 
 /// The session: who is signed in, and the token that proves it.
 ///
-/// The token is kept in `SharedPreferences`, so closing the app does not sign
-/// anybody out; the first thing the app does at launch is ask the server
-/// whether that token is still good.
+/// The token is kept in the Keychain / Keystore ([LocalStore.readToken]), so
+/// closing the app does not sign anybody out and a stolen phone backup does
+/// not hand over the session. The first thing the app does at launch is ask
+/// the server whether that token is still good.
 class AuthController extends ChangeNotifier {
   AuthController({AuthApi? api}) : _api = api ?? AuthApi();
 
   /// The instance the app runs on, the way [DataStore] works.
   static AuthController instance = AuthController();
 
-  static const String _tokenKey = LocalStore.tokenKey;
   static const String _hasAccountKey = LocalStore.hasAccountKey;
 
   final AuthApi _api;
@@ -45,7 +47,7 @@ class AuthController extends ChangeNotifier {
   Future<void> restore() async {
     final SharedPreferences prefs = await LocalStore.init();
     _hasAccount = prefs.getBool(_hasAccountKey) ?? false;
-    final String? token = prefs.getString(_tokenKey);
+    final String? token = await LocalStore.readToken();
 
     if (token == null || token.isEmpty) {
       _settle(AuthStatus.signedOut);
@@ -57,28 +59,65 @@ class AuthController extends ChangeNotifier {
       _settle(AuthStatus.signedIn);
     } on ApiException {
       // Expired or rejected: start clean rather than keep a dead token.
-      await prefs.remove(_tokenKey);
+      await LocalStore.clearToken();
       _api.forgetToken();
       _settle(AuthStatus.signedOut);
     }
   }
+
+  /// Which of the two forms is in flight, for the funnel line below.
+  bool _registering = false;
 
   Future<bool> register({
     required String name,
     required String email,
     required String password,
     required UserRole role,
-  }) => _run(
-    () =>
-        _api.register(name: name, email: email, password: password, role: role),
-  );
+  }) {
+    _registering = true;
+    return _run(
+      () => _api.register(
+        name: name,
+        email: email,
+        password: password,
+        role: role,
+      ),
+    );
+  }
 
-  Future<bool> signIn({required String email, required String password}) =>
-      _run(() => _api.signIn(email: email, password: password));
+  Future<bool> signIn({required String email, required String password}) {
+    _registering = false;
+    return _run(() => _api.signIn(email: email, password: password));
+  }
+
+  /// Re-reads the account from the server — after publishing a local
+  /// profile, say, when `localId` has just appeared on it.
+  Future<void> refresh() async {
+    final String? token = await LocalStore.readToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      _account = await _api.me(token);
+      notifyListeners();
+    } on ApiException {
+      // Keep what we have: a refresh is never worth signing somebody out.
+    }
+  }
+
+  /// Takes a freshly returned account — after the profile was edited, say.
+  void adopt(Account account) {
+    _account = account;
+    notifyListeners();
+  }
+
+  /// Deletes the account on the server, then signs out. Everything the
+  /// account owned goes with it — see the privacy policy.
+  Future<void> deleteAccount() async {
+    await LocalEyesApi().deleteAccount();
+    await signOut();
+  }
 
   Future<void> signOut() async {
-    final SharedPreferences prefs = await LocalStore.init();
-    await prefs.remove(_tokenKey);
+    await LocalStore.clearToken();
     _api.forgetToken();
     _account = null;
     _error = null;
@@ -94,8 +133,9 @@ class AuthController extends ChangeNotifier {
 
     try {
       final Session session = await call();
+      Analytics.track(_registering ? 'signed_up' : 'signed_in');
       final SharedPreferences prefs = await LocalStore.init();
-      await prefs.setString(_tokenKey, session.token);
+      await LocalStore.writeToken(session.token);
       await prefs.setBool(_hasAccountKey, true);
       _hasAccount = true;
       _account = session.account;

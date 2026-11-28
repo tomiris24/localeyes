@@ -90,6 +90,7 @@ class HangoutIdea {
 class LocalPerson {
   const LocalPerson({
     required this.id,
+    this.ownerId = '',
     required this.name,
     required this.age,
     required this.neighbourhood,
@@ -112,6 +113,7 @@ class LocalPerson {
 
   factory LocalPerson.fromJson(Map<String, dynamic> json) => LocalPerson(
     id: asString(json['id']),
+    ownerId: asString(json['ownerId']),
     name: asString(json['name'], 'A local'),
     age: asInt(json['age']),
     neighbourhood: asString(json['neighbourhood']),
@@ -139,6 +141,11 @@ class LocalPerson {
   );
 
   final String id;
+
+  /// The account that published this profile, when it came from the app.
+  /// Empty on the seeded demo people, who cannot be written to.
+  final String ownerId;
+
   final String name;
   final int age;
   final String neighbourhood;

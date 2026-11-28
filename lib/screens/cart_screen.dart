@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../bloc/cart/cart_bloc.dart';
 import '../core/app_theme.dart';
+import '../data/analytics.dart';
+import '../data/api_client.dart';
+import '../data/localeyes_api.dart';
+import '../models/booking.dart';
 import '../models/cart_item.dart';
-import '../state/cart_provider.dart';
 import '../widgets/booking_bar.dart';
 import '../widgets/empty_state.dart';
 
 /// Screen 2 of the cart: everything that was added, a delete button on every
 /// row, the total, and "Clear All".
 ///
-/// Nothing here is copied into local state. The screen reads [CartProvider]
-/// and writes back to it, so a change made here is already true on the feed
+/// Nothing here is copied into local state. The screen renders [CartState]
+/// and sends events back, so a change made here is already true on the feed
 /// behind it — the badge and the "Add to cart" buttons follow without being
 /// told.
 class CartScreen extends StatelessWidget {
@@ -19,9 +23,14 @@ class CartScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // `watch`: the whole screen depends on the cart, so there is nothing to
-    // gain from a narrower subscription.
-    final CartProvider cart = context.watch<CartProvider>();
+    // The whole screen depends on the cart, so there is nothing to gain from
+    // a narrower `buildWhen` here.
+    return BlocBuilder<CartBloc, CartState>(
+      builder: (BuildContext context, CartState cart) => _screen(context, cart),
+    );
+  }
+
+  Widget _screen(BuildContext context, CartState cart) {
     final List<CartItem> items = cart.items;
     final TextTheme text = Theme.of(context).textTheme;
 
@@ -114,11 +123,11 @@ class CartScreen extends StatelessWidget {
                               Icons.delete_outline_rounded,
                               color: context.palette.inkMuted,
                             ),
-                            // `read`: a callback needs the object, not a
-                            // subscription — this screen already watches.
-                            onPressed: () => context
-                                .read<CartProvider>()
-                                .remove(item.tourId),
+                            // `read`: a callback only dispatches, it does
+                            // not need a subscription of its own.
+                            onPressed: () => context.read<CartBloc>().add(
+                              RemoveTourEvent(item.tourId),
+                            ),
                           ),
                         ],
                       ),
@@ -130,36 +139,68 @@ class CartScreen extends StatelessWidget {
       bottomNavigationBar: cart.isEmpty
           ? null
           : BookingBar(
-              // The total comes from the provider: the screen shows a number
+              // The total comes from the state: the screen shows a number
               // it never calculates itself.
-              total: cart.total,
+              total: cart.totalPrice,
               caption:
                   '${items.length} '
                   '${items.length == 1 ? "tour" : "tours"} · deposit 20%',
               label: 'Request to book',
               icon: Icons.lock_outline_rounded,
-              onPressed: () {
-                cart.clear();
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Request sent. The guide confirms within 2 hours.',
-                      ),
-                    ),
-                  );
-                Navigator.of(context).maybePop();
-              },
+              onPressed: () => _requestBooking(context, cart),
             ),
     );
   }
 
+  /// Sends one booking request per tour in the cart. The server reads the
+  /// price off the tour, so the phone cannot name its own; the cart is only
+  /// emptied once the requests are actually recorded.
+  Future<void> _requestBooking(BuildContext context, CartState cart) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final NavigatorState navigator = Navigator.of(context);
+    final CartBloc bloc = context.read<CartBloc>();
+
+    try {
+      final List<Booking> sent = await LocalEyesApi().requestBookings(
+        <Map<String, Object?>>[
+          for (final CartItem item in cart.items)
+            <String, Object?>{
+              'tourId': item.tourId,
+              'date': item.date,
+              'guests': item.guests,
+            },
+        ],
+      );
+      Analytics.track('booking_requested', <String, String>{
+        'tours': sent.length.toString(),
+      });
+      bloc.add(const ClearCartEvent());
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              sent.length == 1
+                  ? 'Request sent. ${sent.first.tourTitle} is waiting for the '
+                        'guide to confirm.'
+                  : '${sent.length} requests sent. The guides confirm each one.',
+            ),
+          ),
+        );
+      await navigator.maybePop();
+    } on ApiException catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
   /// Empties the cart and offers one undo, so a mis-tap on "Clear All" does
   /// not cost the whole cart.
-  void _clearAll(BuildContext context, CartProvider cart) {
+  void _clearAll(BuildContext context, CartState cart) {
     final List<CartItem> removed = cart.items;
-    cart.clear();
+    final CartBloc bloc = context.read<CartBloc>();
+    bloc.add(const ClearCartEvent());
 
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -174,7 +215,7 @@ class CartScreen extends StatelessWidget {
             textColor: Colors.white,
             onPressed: () {
               for (final CartItem item in removed) {
-                cart.add(item);
+                bloc.add(AddTourEvent(item));
               }
             },
           ),

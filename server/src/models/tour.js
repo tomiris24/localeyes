@@ -49,6 +49,11 @@ const reviewSchema = new Schema(
 const tourSchema = new Schema(
   {
     id: { type: String, required: true, unique: true },
+
+    // The account that published this tour. The seeded demo tours have none,
+    // which is what makes them read-only: a guide can only edit their own.
+    ownerId: { type: String, index: true, default: null },
+
     title: { type: String, required: true },
     area: String,
     image: String,

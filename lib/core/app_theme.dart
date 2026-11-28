@@ -29,6 +29,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.error,
     required this.star,
     required this.photoScrim,
+    required this.tintedCanvas,
+    required this.chipTint,
   });
 
   final Brightness brightness;
@@ -68,6 +70,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// frame.
   final Color photoScrim;
 
+  /// The lilac the home screen sits on — the page, tinted by the brand just
+  /// enough that white cards read as cards.
+  final Color tintedCanvas;
+
+  /// The wash behind an interest chip or a small category pill.
+  final Color chipTint;
+
   static const AppPalette light = AppPalette(
     brightness: Brightness.light,
     canvas: Color(0xFFF8FAFC),
@@ -85,6 +94,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     error: Color(0xFFEF4444),
     star: Color(0xFFF59E0B),
     photoScrim: Color(0x73000000),
+    tintedCanvas: Color(0xFFF2EFFC),
+    chipTint: Color(0xFFEFEBFE),
   );
 
   static const AppPalette dark = AppPalette(
@@ -104,6 +115,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     error: Color(0xFFF87171),
     star: Color(0xFFFBBF24),
     photoScrim: Color(0x8C000000),
+    tintedCanvas: Color(0xFF14121D),
+    chipTint: Color(0xFF262A52),
   );
 
   bool get isDark => brightness == Brightness.dark;

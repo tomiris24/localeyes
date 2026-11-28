@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:localeyes/core/app_theme.dart';
@@ -21,6 +22,7 @@ Future<void> _openStorage([
   Map<String, Object> values = const <String, Object>{},
 ]) async {
   SharedPreferences.setMockInitialValues(values);
+  FlutterSecureStorage.setMockInitialValues(<String, String>{});
   LocalStore.reset();
   await LocalStore.init();
 }

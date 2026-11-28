@@ -1,65 +1,63 @@
 import 'package:flutter/material.dart';
 
+import '../data/analytics.dart';
+import '../models/account.dart';
 import '../models/local_person.dart';
+import '../models/meetup.dart';
 import '../models/tour.dart';
 import 'data_store.dart';
 
-/// Where a meetup request stands. A local is a person with a job, not a
-/// business, so "declined" is a normal outcome and the UI says so plainly.
-enum MeetupStatus { waiting, accepted, declined }
-
-extension MeetupStatusLabel on MeetupStatus {
-  String get label => switch (this) {
-    MeetupStatus.waiting => 'Waiting for a reply',
-    MeetupStatus.accepted => 'Confirmed',
-    MeetupStatus.declined => 'Declined',
-  };
-}
-
-/// One "let's meet" request sent to a local.
-class MeetupRequest {
-  const MeetupRequest({
-    required this.localId,
-    required this.day,
-    required this.timeOfDay,
-    required this.kind,
-    required this.place,
-    required this.message,
-    this.status = MeetupStatus.waiting,
-  });
-
-  final String localId;
-  final String day;
-  final String timeOfDay;
-  final HangoutKind kind;
-  final String place;
-  final String message;
-  final MeetupStatus status;
-
-  LocalPerson get local => DataStore.instance.localById(localId);
-}
-
-/// App-wide state shared by every screen: saved tours, saved locals and
-/// meetup requests.
+/// App-wide state shared by every screen: saved tours, saved locals, the
+/// traveller's interests and the meetups they asked for.
 ///
-/// The cart is deliberately not here — it lives in `CartProvider` and reaches
-/// the tree through `ChangeNotifierProvider`, so there is exactly one object
-/// that knows what has been added.
+/// None of it is invented on the phone any more. [hydrate] fills it from the
+/// account the server returned at sign-in, and every change is written back
+/// through [onSavedChanged] / [onInterestsChanged] — so a bookmark survives a
+/// reinstall and follows the account to another phone.
 ///
-/// This one is a plain [ChangeNotifier] behind an [InheritedNotifier].
-/// In Milestone 3 both are replaced by BLoC.
+/// The cart is deliberately not here — it lives in `CartBloc` and reaches the
+/// tree through `BlocProvider`, so there is exactly one object that knows
+/// what has been added.
 class AppState extends ChangeNotifier {
-  final Set<String> _savedIds = <String>{'t3'};
-  final Set<String> _savedLocalIds = <String>{'l3'};
-  final List<MeetupRequest> _meetups = <MeetupRequest>[];
+  AppState({this.onSavedChanged, this.onInterestsChanged});
 
-  /// What the traveller said they are into. Used to explain why a local is a
-  /// good match; in Milestone 3 this feeds the real matching model.
-  final Set<String> _myInterests = <String>{
-    'Coffee',
-    'Mountains',
-    'Photography',
-  };
+  /// Writes the two bookmark lists back to the account.
+  final Future<void> Function(Set<String> tourIds, Set<String> localIds)?
+  onSavedChanged;
+
+  final Future<void> Function(Set<String> interests)? onInterestsChanged;
+
+  final Set<String> _savedIds = <String>{};
+  final Set<String> _savedLocalIds = <String>{};
+  List<Meetup> _meetups = <Meetup>[];
+  final Set<String> _myInterests = <String>{};
+
+  /// Takes the lists off the account that just signed in.
+  void hydrate(Account account) {
+    _savedIds
+      ..clear()
+      ..addAll(account.savedTourIds);
+    _savedLocalIds
+      ..clear()
+      ..addAll(account.savedLocalIds);
+    _myInterests
+      ..clear()
+      ..addAll(account.interests);
+    notifyListeners();
+  }
+
+  /// Back to an empty app when somebody signs out.
+  void clear() {
+    _savedIds.clear();
+    _savedLocalIds.clear();
+    _myInterests.clear();
+    _meetups = <Meetup>[];
+    notifyListeners();
+  }
+
+  void _persistSaved() {
+    onSavedChanged?.call(savedIds, savedLocalIds);
+  }
 
   Set<String> get savedIds => Set<String>.unmodifiable(_savedIds);
 
@@ -78,6 +76,8 @@ class AppState extends ChangeNotifier {
       _savedIds.remove(tourId);
     }
     notifyListeners();
+    _persistSaved();
+    if (nowSaved) Analytics.track('tour_saved');
     return nowSaved;
   }
 
@@ -85,7 +85,7 @@ class AppState extends ChangeNotifier {
 
   Set<String> get savedLocalIds => Set<String>.unmodifiable(_savedLocalIds);
   Set<String> get myInterests => Set<String>.unmodifiable(_myInterests);
-  List<MeetupRequest> get meetups => List<MeetupRequest>.unmodifiable(_meetups);
+  List<Meetup> get meetups => List<Meetup>.unmodifiable(_meetups);
 
   List<LocalPerson> get savedLocals => DataStore.instance.people
       .where((LocalPerson p) => _savedLocalIds.contains(p.id))
@@ -103,29 +103,35 @@ class AppState extends ChangeNotifier {
       _savedLocalIds.remove(localId);
     }
     notifyListeners();
+    _persistSaved();
     return nowSaved;
   }
 
   void toggleInterest(String interest) {
     if (!_myInterests.remove(interest)) _myInterests.add(interest);
     notifyListeners();
+    onInterestsChanged?.call(myInterests);
+  }
+
+  // --- Meetups ------------------------------------------------------------
+
+  /// The requests this account has sent, as the server knows them.
+  void setMeetups(List<Meetup> meetups) {
+    _meetups = meetups;
+    notifyListeners();
+  }
+
+  void addMeetup(Meetup meetup) {
+    _meetups = <Meetup>[
+      meetup,
+      ..._meetups.where((Meetup m) => m.localId != meetup.localId),
+    ];
+    notifyListeners();
   }
 
   bool hasPendingMeetupWith(String localId) => _meetups.any(
-    (MeetupRequest m) =>
-        m.localId == localId && m.status == MeetupStatus.waiting,
+    (Meetup m) => m.localId == localId && m.status == MeetupStatus.pending,
   );
-
-  void sendMeetupRequest(MeetupRequest request) {
-    _meetups.removeWhere((MeetupRequest m) => m.localId == request.localId);
-    _meetups.add(request);
-    notifyListeners();
-  }
-
-  void cancelMeetupRequest(String localId) {
-    _meetups.removeWhere((MeetupRequest m) => m.localId == localId);
-    notifyListeners();
-  }
 }
 
 /// Makes [AppState] available to the whole widget tree without a state package.

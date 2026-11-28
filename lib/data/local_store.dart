@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Everything the app keeps on the phone itself, in one place.
@@ -7,11 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// asynchronously after `runApp` would paint one white frame before the dark
 /// theme arrives, which is exactly the flicker this avoids.
 ///
-/// It holds preferences and a cache, never a secret in the security sense:
-/// `SharedPreferences` is a plain plist on iOS and an XML file on Android,
-/// readable on a rooted or jailbroken device. The session token lives here
-/// too for now ([tokenKey]) — the Keychain / Android Keystore is where it
-/// belongs once the app ships.
+/// It holds preferences and a cache, never a secret: `SharedPreferences` is a
+/// plain plist on iOS and an XML file on Android, readable on a rooted or
+/// jailbroken device. The session token is therefore **not** here — it lives
+/// in the iOS Keychain / Android Keystore, behind [readToken] and
+/// [writeToken]. A token written by an older build is moved there on the
+/// first launch and deleted from the preferences file.
 class LocalStore {
   LocalStore._();
 
@@ -24,12 +26,28 @@ class LocalStore {
   /// The notes list, as one JSON string.
   static const String notesKey = 'trip_notes';
 
+  /// The photo diary, as one JSON string. Only the paths are here — the
+  /// photographs themselves sit in the app's own folder.
+  static const String momentsKey = 'trip_moments';
+
+  /// Where older builds kept the token. Only read now, to move it across.
+  static const String legacyTokenKey = 'auth.token';
+
   static const String tokenKey = 'auth.token';
   static const String hasAccountKey = 'auth.hasAccount';
 
   static const String guestName = 'Guest User';
 
   static SharedPreferences? _prefs;
+
+  /// The Keychain on iOS, the Keystore-backed EncryptedSharedPreferences on
+  /// Android. Only the session token goes in here.
+  static FlutterSecureStorage _secure = const FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+
+  /// Swapped for an in-memory stand-in in tests, where there is no Keychain.
+  static set secureStorage(FlutterSecureStorage storage) => _secure = storage;
 
   /// Opens the store. Called from `main()` before `runApp`, so every read
   /// below is synchronous afterwards and no screen needs a FutureBuilder.
@@ -49,6 +67,25 @@ class LocalStore {
   /// Drops the cached instance. Tests call it between cases, together with
   /// `SharedPreferences.setMockInitialValues`.
   static void reset() => _prefs = null;
+
+  // --- The session token --------------------------------------------------
+
+  /// Reads the token out of the Keychain, moving across anything an older
+  /// build left in the preferences file.
+  static Future<String?> readToken() async {
+    final String? legacy = prefs.getString(legacyTokenKey);
+    if (legacy != null && legacy.isNotEmpty) {
+      await _secure.write(key: tokenKey, value: legacy);
+      await prefs.remove(legacyTokenKey);
+      return legacy;
+    }
+    return _secure.read(key: tokenKey);
+  }
+
+  static Future<void> writeToken(String token) =>
+      _secure.write(key: tokenKey, value: token);
+
+  static Future<void> clearToken() => _secure.delete(key: tokenKey);
 
   // --- Appearance ---------------------------------------------------------
 
@@ -75,4 +112,11 @@ class LocalStore {
 
   static Future<void> setNotesJson(String value) =>
       prefs.setString(notesKey, value);
+
+  // --- Trip moments -------------------------------------------------------
+
+  static String? get momentsJson => prefs.getString(momentsKey);
+
+  static Future<void> setMomentsJson(String value) =>
+      prefs.setString(momentsKey, value);
 }

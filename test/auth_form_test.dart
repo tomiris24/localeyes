@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:localeyes/bloc/auth/auth_cubit.dart';
 import 'package:localeyes/data/api_client.dart';
 import 'package:localeyes/data/auth_api.dart';
+import 'package:localeyes/data/local_store.dart';
 import 'package:localeyes/models/account.dart';
 import 'package:localeyes/screens/auth_screen.dart';
 import 'package:localeyes/state/auth_controller.dart';
@@ -27,7 +31,12 @@ Future<void> _pumpForm(
   await tester.pumpWidget(
     ChangeNotifierProvider<AuthController>.value(
       value: _auth,
-      child: MaterialApp(home: AuthScreen(initialMode: mode)),
+      // The form reads the cubit; the controller under it still owns the
+      // session — the same two layers `main.dart` stacks.
+      child: BlocProvider<AuthCubit>(
+        create: (BuildContext context) => AuthCubit(session: _auth),
+        child: MaterialApp(home: AuthScreen(initialMode: mode)),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -39,7 +48,7 @@ Future<void> _scrollTo(WidgetTester tester, Finder target) async {
   if (target.evaluate().isEmpty) {
     await tester.dragUntilVisible(
       target,
-      find.byType(ListView),
+      find.byType(Scrollable).first,
       const Offset(0, -120),
     );
   }
@@ -68,17 +77,10 @@ Future<void> _submit(
   await tester.pumpAndSettle();
 }
 
-Future<void> _acceptTerms(WidgetTester tester) async {
-  final Finder checkbox = find.byType(Checkbox);
-  await _scrollTo(tester, checkbox);
-  await tester.tap(checkbox);
-  await tester.pumpAndSettle();
-}
-
 /// Fills every text field with data that passes validation.
 Future<void> _fillValid(WidgetTester tester) async {
   await _fill(tester, 'Full name', 'Tomiris Suleimenova');
-  await _fill(tester, 'Email', 'tomiris@narxoz.kz');
+  await _fill(tester, 'Email address', 'tomiris@narxoz.kz');
   await _fill(tester, 'Password', 'secret123');
   await _fill(tester, 'Confirm password', 'secret123');
 }
@@ -86,6 +88,8 @@ Future<void> _fillValid(WidgetTester tester) async {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    LocalStore.reset();
     _server = FakeServer();
     _auth = AuthController(
       api: AuthApi(client: ApiClient(client: _server.client())),
@@ -103,15 +107,11 @@ void main() {
       expect(find.text('Please enter your email'), findsOneWidget);
       expect(find.text('Please enter a password'), findsOneWidget);
       expect(find.text('Please repeat the password'), findsOneWidget);
-      expect(
-        find.text('You have to accept the terms to register'),
-        findsOneWidget,
-      );
     });
 
     testWidgets('email without @ is rejected', (WidgetTester tester) async {
       await _pumpForm(tester);
-      await _fill(tester, 'Email', 'tomiris.narxoz.kz');
+      await _fill(tester, 'Email address', 'tomiris.narxoz.kz');
       await _submit(tester);
 
       expect(find.text('Email must contain @'), findsOneWidget);
@@ -119,7 +119,7 @@ void main() {
 
     testWidgets('email without a dot is rejected', (WidgetTester tester) async {
       await _pumpForm(tester);
-      await _fill(tester, 'Email', 'tomiris@narxoz');
+      await _fill(tester, 'Email address', 'tomiris@narxoz');
       await _submit(tester);
 
       expect(
@@ -130,7 +130,7 @@ void main() {
 
     testWidgets('a dot before the @ is rejected', (WidgetTester tester) async {
       await _pumpForm(tester);
-      await _fill(tester, 'Email', 'tomiris.s@narxoz');
+      await _fill(tester, 'Email address', 'tomiris.s@narxoz');
       await _submit(tester);
 
       expect(
@@ -164,36 +164,25 @@ void main() {
     });
   });
 
-  group('Terms checkbox', () {
-    testWidgets('a valid form without the checkbox does not register', (
+  group('Consent', () {
+    testWidgets('the sign-up form states what signing up agrees to', (
       WidgetTester tester,
     ) async {
       await _pumpForm(tester);
-      await _fillValid(tester);
-      await _submit(tester);
 
       expect(
-        find.text('You have to accept the terms to register'),
+        find.textContaining('By signing up, you agree to our'),
         findsOneWidget,
       );
-      expect(find.text('Account created'), findsNothing);
+      expect(find.textContaining('Privacy Policy'), findsOneWidget);
     });
 
-    testWidgets('ticking the checkbox clears its error', (
+    testWidgets('the line is not shown on the log-in form', (
       WidgetTester tester,
     ) async {
-      await _pumpForm(tester);
-      await _submit(tester);
-      expect(
-        find.text('You have to accept the terms to register'),
-        findsOneWidget,
-      );
+      await _pumpForm(tester, mode: AuthMode.signIn);
 
-      await _acceptTerms(tester);
-      expect(
-        find.text('You have to accept the terms to register'),
-        findsNothing,
-      );
+      expect(find.textContaining('By signing up'), findsNothing);
     });
   });
 
@@ -206,11 +195,11 @@ void main() {
       expect(find.text('Please enter your email'), findsOneWidget);
 
       // Typing a valid email clears the error without pressing the button.
-      await _fill(tester, 'Email', 'tomiris@narxoz.kz');
+      await _fill(tester, 'Email address', 'tomiris@narxoz.kz');
       expect(find.text('Please enter your email'), findsNothing);
 
       // Breaking it again brings the error back, still without a submit.
-      await _fill(tester, 'Email', 'tomiris');
+      await _fill(tester, 'Email address', 'tomiris');
       expect(find.text('Email must contain @'), findsOneWidget);
     });
 
@@ -219,12 +208,16 @@ void main() {
     ) async {
       await _pumpForm(tester);
       await _fillValid(tester);
+      // A mismatch, so the form stays up with live validation switched on.
+      await _fill(tester, 'Confirm password', 'secret124');
       await _submit(tester);
+      expect(find.text('Passwords do not match'), findsOneWidget);
 
-      // Both passwords matched, so there was no error on the confirm field.
+      // Repairing the confirm field clears it, without another submit.
+      await _fill(tester, 'Confirm password', 'secret123');
       expect(find.text('Passwords do not match'), findsNothing);
 
-      // Editing the first password alone must invalidate the confirm field.
+      // And editing the first password alone invalidates it again.
       await _fill(tester, 'Password', 'something-else');
       expect(find.text('Passwords do not match'), findsOneWidget);
     });
@@ -236,7 +229,6 @@ void main() {
     ) async {
       await _pumpForm(tester);
       await _fillValid(tester);
-      await _acceptTerms(tester);
       await _submit(tester);
 
       expect(_auth.status, AuthStatus.signedIn);
@@ -250,14 +242,10 @@ void main() {
     ) async {
       await _pumpForm(tester);
       await _fillValid(tester);
-      await _acceptTerms(tester);
 
-      // Open the dropdown and switch to the guide role.
-      final Finder dropdown = find.byType(DropdownButtonFormField<UserRole>);
-      await tester.ensureVisible(dropdown);
-      await tester.tap(dropdown);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Guide — lead tours').last);
+      final Finder guide = find.text('I guide');
+      await _scrollTo(tester, guide);
+      await tester.tap(guide);
       await tester.pumpAndSettle();
 
       await _submit(tester);
@@ -268,7 +256,6 @@ void main() {
     testWidgets('the session survives a restart', (WidgetTester tester) async {
       await _pumpForm(tester);
       await _fillValid(tester);
-      await _acceptTerms(tester);
       await _submit(tester);
 
       // A second controller over the same storage and the same server: this
@@ -295,19 +282,21 @@ void main() {
 
       await _pumpForm(tester);
       await _fillValid(tester);
-      await _acceptTerms(tester);
       await _submit(tester);
 
       expect(_auth.status, isNot(AuthStatus.signedIn));
+      // Twice: the red box the builder draws for `AuthError`, and the
+      // SnackBar the listener fired once.
       expect(
         find.text(
           'An account with this email already exists. Sign in instead.',
         ),
-        findsOneWidget,
+        findsNWidgets(2),
       );
+      expect(find.byType(SnackBar), findsOneWidget);
       // Switched over, with the email still in the field and nothing left to
       // create: no name, no confirm, no terms.
-      expect(find.widgetWithText(ElevatedButton, 'Sign in'), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, 'Log in'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Full name'), findsNothing);
       expect(find.byType(Checkbox), findsNothing);
       expect(find.text('tomiris@narxoz.kz'), findsOneWidget);
@@ -325,9 +314,9 @@ void main() {
       );
 
       await _pumpForm(tester, mode: AuthMode.signIn);
-      await _fill(tester, 'Email', 'tomiris@narxoz.kz');
+      await _fill(tester, 'Email address', 'tomiris@narxoz.kz');
       await _fill(tester, 'Password', 'secret123');
-      await _submit(tester, label: 'Sign in');
+      await _submit(tester, label: 'Log in');
 
       expect(_auth.status, AuthStatus.signedIn);
       expect(_auth.account?.name, 'Tomiris Suleimenova');
@@ -343,12 +332,13 @@ void main() {
       );
 
       await _pumpForm(tester, mode: AuthMode.signIn);
-      await _fill(tester, 'Email', 'tomiris@narxoz.kz');
+      await _fill(tester, 'Email address', 'tomiris@narxoz.kz');
       await _fill(tester, 'Password', 'nope123');
-      await _submit(tester, label: 'Sign in');
+      await _submit(tester, label: 'Log in');
 
       expect(_auth.status, AuthStatus.signedOut);
-      expect(find.text('Wrong email or password'), findsOneWidget);
+      expect(find.text('Wrong email or password'), findsNWidgets(2));
+      expect(find.byType(SnackBar), findsOneWidget);
     });
 
     testWidgets('signing out brings the sign-in form back', (
@@ -361,9 +351,9 @@ void main() {
       );
 
       await _pumpForm(tester, mode: AuthMode.signIn);
-      await _fill(tester, 'Email', 'tomiris@narxoz.kz');
+      await _fill(tester, 'Email address', 'tomiris@narxoz.kz');
       await _fill(tester, 'Password', 'secret123');
-      await _submit(tester, label: 'Sign in');
+      await _submit(tester, label: 'Log in');
       expect(_auth.status, AuthStatus.signedIn);
 
       await _auth.signOut();

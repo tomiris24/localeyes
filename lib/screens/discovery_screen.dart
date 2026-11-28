@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 
 import '../core/app_theme.dart';
+import '../models/local_person.dart';
 import '../models/tour.dart';
 import '../state/app_state.dart';
+import '../state/auth_controller.dart';
 import '../state/data_store.dart';
-import '../widgets/empty_state.dart';
+import '../state/settings_controller.dart';
+import '../widgets/avatar_circle.dart';
+import '../widgets/brand_mark.dart';
 import '../widgets/cart_badge_button.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/match_sheet.dart';
-import '../widgets/photo_header.dart';
 import '../widgets/section_header.dart';
 import '../widgets/tour_card.dart';
 import 'cart_screen.dart';
-import 'store_screen.dart';
+import 'home_shell.dart';
+import 'local_profile_screen.dart';
 import 'tour_detail_screen.dart';
 
-/// Main discovery feed: search, categories, the matching card and the tour grid.
+/// The home screen: who you are, what you are looking for, and the three
+/// ways in — people to meet, a category to browse, a tour to book.
+///
+/// The greeting and the search sit on the page itself rather than in an app
+/// bar: this is the screen somebody opens first, and it should read as a
+/// place rather than a toolbar with a list under it.
 class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen({super.key});
 
@@ -29,6 +38,20 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   String _category = 'All';
   String _query = '';
   MatchFilters _match = const MatchFilters();
+
+  /// A photograph and an icon for each category the taxonomy ships with.
+  static const Map<String, (String, IconData)> _categoryArt =
+      <String, (String, IconData)>{
+        'Mountains': ('assets/images/kolsai.jpg', Icons.landscape_rounded),
+        'Food': ('assets/images/medeu.jpg', Icons.restaurant_rounded),
+        'Photography': ('assets/images/koktobe.jpg', Icons.camera_alt_rounded),
+        'City walk': (
+          'assets/images/zenkov.jpg',
+          Icons.directions_walk_rounded,
+        ),
+        'Culture': ('assets/images/zenkov.jpg', Icons.museum_rounded),
+        'Ski': ('assets/images/shymbulak.jpg', Icons.downhill_skiing_rounded),
+      };
 
   @override
   void dispose() {
@@ -55,9 +78,23 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     }).toList();
   }
 
+  /// The people shown on the home screen — the soonest available first.
+  List<LocalPerson> get _people {
+    final List<LocalPerson> people = List<LocalPerson>.of(
+      DataStore.instance.people,
+    );
+    people.sort(
+      (LocalPerson a, LocalPerson b) =>
+          a.availability.index.compareTo(b.availability.index),
+    );
+    return people;
+  }
+
+  /// Tapping the selected category again clears it — the card is a filter,
+  /// not a one-way door.
   void _selectCategory(String category) {
     setState(() {
-      _category = category;
+      _category = _category == category ? 'All' : category;
       _match = const MatchFilters();
     });
   }
@@ -84,47 +121,42 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     });
   }
 
-  void _openTour(Tour tour) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (BuildContext context) => TourDetailScreen(tour: tour),
-      ),
-    );
+  void _openTour(Tour tour) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (BuildContext context) => TourDetailScreen(tour: tour),
+    ),
+  );
+
+  void _openPerson(LocalPerson person) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (BuildContext context) => LocalProfileScreen(person: person),
+    ),
+  );
+
+  /// The greeting is the one thing on this screen that knows what time it is.
+  String get _partOfDay {
+    final int hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  String get _firstName {
+    final String name = SettingsController.instance.hasDisplayName
+        ? SettingsController.instance.displayName
+        : AuthController.instance.account?.name ?? 'traveller';
+    return name.trim().split(RegExp(r'\s+')).first;
   }
 
   @override
   Widget build(BuildContext context) {
     final AppState app = AppScope.of(context);
     final List<Tour> results = _results;
+    final bool filtered =
+        _query.isNotEmpty || _category != 'All' || !_match.isEmpty;
 
     return Scaffold(
-      appBar: PhotoHeader(
-        title: 'Find your local',
-        subtitle: 'Almaty, Kazakhstan',
-        actions: <Widget>[
-          HeaderIconButton(
-            icon: Icons.storefront_rounded,
-            tooltip: 'Guide picks',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (BuildContext context) => const StoreScreen(),
-              ),
-            ),
-          ),
-          // The badge has to keep counting, so this one is the real cart
-          // button rather than a plain icon on the photo.
-          Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.sm),
-            child: CartBadgeButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (BuildContext context) => const CartScreen(),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      backgroundColor: context.palette.tintedCanvas,
       body: SafeArea(
         bottom: false,
         child: Center(
@@ -132,84 +164,22 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             constraints: const BoxConstraints(
               maxWidth: AppSpacing.maxContentWidth,
             ),
-            child: CustomScrollView(
-              slivers: <Widget>[
-                SliverToBoxAdapter(child: _buildHeader(context, app)),
-                SliverToBoxAdapter(child: _buildCategories()),
-                SliverToBoxAdapter(child: _buildMatchCard(context)),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.xl,
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: SectionHeader(
-                      title: _match.isEmpty
-                          ? 'Tours near Almaty'
-                          : 'Your matches',
-                      subtitle:
-                          '${results.length} ${results.length == 1 ? "tour" : "tours"} '
-                          'from verified local guides',
-                      actionLabel:
-                          (_match.isEmpty &&
-                              _category == 'All' &&
-                              _query.isEmpty)
-                          ? null
-                          : 'Reset',
-                      onAction: _clearFilters,
-                    ),
-                  ),
-                ),
-                if (results.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: EmptyState(
-                      icon: Icons.travel_explore_rounded,
-                      title: 'No tours match that',
-                      message:
-                          'Try another category, or clear the filters and '
-                          'browse everything we have in Almaty.',
-                      actionLabel: 'Clear filters',
-                      onAction: _clearFilters,
-                    ),
-                  )
-                else
-                  SliverLayoutBuilder(
-                    builder:
-                        (
-                          BuildContext context,
-                          SliverConstraints constraints,
-                        ) => SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.lg,
-                            0,
-                            AppSpacing.lg,
-                            AppSpacing.xl,
-                          ),
-                          sliver: SliverGrid(
-                            // One column on a phone, two or three on a tablet. The
-                            // card itself decides how tall it has to be at that
-                            // column width.
-                            gridDelegate: TourCard.gridDelegate(
-                              constraints.crossAxisExtent - AppSpacing.lg * 2,
-                            ),
-                            delegate: SliverChildBuilderDelegate((
-                              BuildContext context,
-                              int index,
-                            ) {
-                              final Tour tour = results[index];
-                              return TourCard(
-                                tour: tour,
-                                isSaved: app.isSaved(tour.id),
-                                onToggleSaved: () => app.toggleSaved(tour.id),
-                                onTap: () => _openTour(tour),
-                              );
-                            }, childCount: results.length),
-                          ),
-                        ),
-                  ),
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+              children: <Widget>[
+                _topBar(context),
+                _greeting(context),
+                _searchRow(context),
+                const SizedBox(height: AppSpacing.lg),
+                _buddiesBanner(context),
+                const SizedBox(height: AppSpacing.xl),
+                _popularNearby(context),
+                const SizedBox(height: AppSpacing.xl),
+                if (!filtered) ...<Widget>[
+                  _forYou(context, app),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                _tours(context, app, results, filtered),
               ],
             ),
           ),
@@ -218,162 +188,695 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     );
   }
 
-  /// Only the search field now: the screen's name, the city and the two
-  /// actions moved onto the photograph in [PhotoHeader].
-  Widget _buildHeader(BuildContext context, AppState app) {
-    final TextTheme text = Theme.of(context).textTheme;
+  Widget _topBar(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        0,
+      ),
+      child: Row(
+        children: <Widget>[
+          const BrandMark(size: 21),
+          const Spacer(),
+          CartBadgeButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext context) => const CartScreen(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
+  Widget _greeting(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.lg,
         AppSpacing.lg,
-        0,
+        AppSpacing.lg,
       ),
-      child: TextField(
-        controller: _searchController,
-        onChanged: _search,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: 'Search tours, places, guides',
-          hintStyle: text.bodyMedium,
-          prefixIcon: Icon(
-            Icons.search_rounded,
-            color: context.palette.inkMuted,
-          ),
-          suffixIcon: _query.isEmpty
-              ? IconButton(
-                  tooltip: 'Match me with a tour',
-                  icon: Icon(
-                    Icons.tune_rounded,
-                    size: 20,
-                    color: context.palette.brand,
-                  ),
-                  onPressed: _openMatchSheet,
-                )
-              : IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  onPressed: () {
-                    _searchController.clear();
-                    _search('');
-                  },
-                ),
-          filled: true,
-          fillColor: context.palette.surfaceHigh,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: const OutlineInputBorder(
-            borderRadius: AppRadius.pillAll,
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: const OutlineInputBorder(
-            borderRadius: AppRadius.pillAll,
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: AppRadius.pillAll,
-            borderSide: BorderSide(color: context.palette.brand),
-          ),
+      child: Text(
+        '$_partOfDay,\n$_firstName 👋',
+        style: TextStyle(
+          fontFamily: AppTheme.fontFamily,
+          fontSize: 27,
+          height: 1.2,
+          fontWeight: FontWeight.w800,
+          color: context.palette.ink,
         ),
       ),
     );
   }
 
-  Widget _buildCategories() {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          0,
-        ),
-        itemCount: DataStore.instance.categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (BuildContext context, int index) {
-          final String category = DataStore.instance.categories[index];
-          final bool selected = category == _category;
-          return GestureDetector(
-            onTap: () => _selectCategory(category),
-            child: Container(
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: selected
-                    ? context.palette.brandDeep
-                    : context.palette.surfaceHigh,
-                borderRadius: AppRadius.pillAll,
+  Widget _searchRow(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              onChanged: _search,
+              textInputAction: TextInputAction.search,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 14.5,
+                color: context.palette.ink,
               ),
-              child: Text(
-                category,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? Colors.white : context.palette.ink,
+              decoration: InputDecoration(
+                hintText: 'Search, mountains, a name…',
+                hintStyle: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 14.5,
+                  color: context.palette.inkMuted,
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: context.palette.inkMuted,
+                  size: 21,
+                ),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 19),
+                        onPressed: _clearFilters,
+                      ),
+                filled: true,
+                fillColor: context.palette.surface,
+                contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                border: const OutlineInputBorder(
+                  borderRadius: AppRadius.pillAll,
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: const OutlineInputBorder(
+                  borderRadius: AppRadius.pillAll,
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: AppRadius.pillAll,
+                  borderSide: BorderSide(color: context.palette.brand),
                 ),
               ),
             ),
-          );
-        },
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          // The three matching questions — the fastest way to a shortlist.
+          GestureDetector(
+            onTap: _openMatchSheet,
+            child: Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: context.palette.surface,
+                borderRadius: AppRadius.cardAll,
+              ),
+              child: Icon(
+                Icons.tune_rounded,
+                color: context.palette.brandDeep,
+                size: 22,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildMatchCard(BuildContext context) {
+  /// The one card that sends somebody to the other side of the app: the
+  /// people, rather than the tours.
+  Widget _buddiesBanner(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        0,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: context.palette.surface,
-          borderRadius: AppRadius.cardAll,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Material(
+        borderRadius: AppRadius.cardAll,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => HomeTabs.maybeOf(context)?.openLocals(),
+          child: SizedBox(
+            height: 150,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Image.asset('assets/images/medeu.jpg', fit: BoxFit.cover),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: 0.64,
+                    child: ColoredBox(color: context.palette.brandDeep),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'Find travel buddies\nin Almaty',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 17,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: <Widget>[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                              vertical: AppSpacing.sm,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.palette.surface,
+                              borderRadius: AppRadius.pillAll,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  'Explore',
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.palette.ink,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 15,
+                                  color: context.palette.brandDeep,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Flexible(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: _AvatarCluster(
+                                people: _people.take(3).toList(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Not sure who to pick?',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Answer three questions and we show the guides that '
-                    'fit your pace and language.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  // A text button, not a filled one. This is an offer, not
-                  // the thing the screen is for, and the tour cards below
-                  // should stay the loudest part of the feed.
-                  TextButton(
-                    onPressed: _openMatchSheet,
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.palette.brand,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+
+  /// Categories, with the number of tours actually in each one — a count
+  /// nobody made up.
+  Widget _popularNearby(BuildContext context) {
+    final List<String> categories = DataStore.instance.categories
+        .where((String category) => category != 'All')
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Text(
+            'Popular nearby',
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: context.palette.ink,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SizedBox(
+          height: 148,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            itemCount: categories.length,
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.md),
+            itemBuilder: (BuildContext context, int index) {
+              final String category = categories[index];
+              final int count = DataStore.instance.tours
+                  .where((Tour tour) => tour.category == category)
+                  .length;
+              final (String photo, IconData icon) =
+                  _categoryArt[category] ??
+                  ('assets/images/bigalmaty.jpg', Icons.place_rounded);
+
+              return _CategoryCard(
+                label: category,
+                count: count,
+                photo: photo,
+                icon: icon,
+                selected: _category == category,
+                onTap: () => _selectCategory(category),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _forYou(BuildContext context, AppState app) {
+    final List<LocalPerson> people = _people.take(2).toList();
+    if (people.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: SectionHeader(
+            title: 'For you',
+            actionLabel: 'See all',
+            onAction: () => HomeTabs.maybeOf(context)?.openLocals(),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        for (final LocalPerson person in people)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
+            child: _BuddyCard(
+              person: person,
+              saved: app.isLocalSaved(person.id),
+              onToggleSaved: () => app.toggleSavedLocal(person.id),
+              onTap: () => _openPerson(person),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _tours(
+    BuildContext context,
+    AppState app,
+    List<Tour> results,
+    bool filtered,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: SectionHeader(
+            title: filtered ? 'Your matches' : 'Tours near Almaty',
+            subtitle:
+                '${results.length} ${results.length == 1 ? "tour" : "tours"} '
+                'from local guides',
+            actionLabel: filtered ? 'Reset' : null,
+            onAction: filtered ? _clearFilters : null,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (results.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: SizedBox(
+              height: 260,
+              child: EmptyState(
+                icon: Icons.travel_explore_rounded,
+                title: 'No tours match that',
+                message:
+                    'Try another category, or clear the filters and browse '
+                    'everything we have in Almaty.',
+                actionLabel: 'Clear filters',
+                onAction: _clearFilters,
+              ),
+            ),
+          )
+        else
+          for (final Tour tour in results)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
+              child: TourCard(
+                tour: tour,
+                isSaved: app.isSaved(tour.id),
+                onToggleSaved: () => app.toggleSaved(tour.id),
+                onTap: () => _openTour(tour),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// The overlapping faces on the buddies banner.
+class _AvatarCluster extends StatelessWidget {
+  const _AvatarCluster({required this.people});
+
+  final List<LocalPerson> people;
+
+  @override
+  Widget build(BuildContext context) {
+    final int more = DataStore.instance.people.length - people.length;
+
+    // On a narrow phone the faces scale down rather than push the button off
+    // the card.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            width: 34.0 + (people.length - 1) * 21,
+            height: 34,
+            child: Stack(
+              children: <Widget>[
+                for (int index = 0; index < people.length; index++)
+                  Positioned(
+                    left: index * 21,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: AvatarCircle(
+                        initials: people[index].initials,
+                        size: 30,
                       ),
                     ),
-                    child: const Text('Match me  →'),
+                  ),
+              ],
+            ),
+          ),
+          if (more > 0) ...<Widget>[
+            const SizedBox(width: 6),
+            Text(
+              '+$more',
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One category: a photograph, an icon, and how many tours are in it.
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.label,
+    required this.count,
+    required this.photo,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final String photo;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 136,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.cardAll,
+          border: Border.all(
+            color: selected ? context.palette.brandDeep : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            Image.asset(photo, fit: BoxFit.cover),
+            ColoredBox(color: context.palette.photoScrim),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, size: 17, color: Colors.white),
+                  ),
+                  const Spacer(),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  Text(
+                    '$count ${count == 1 ? "tour" : "tours"}',
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12,
+                      color: Colors.white70,
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A person on the home screen: who they are, when they are free, and what
+/// they are into.
+class _BuddyCard extends StatelessWidget {
+  const _BuddyCard({
+    required this.person,
+    required this.saved,
+    required this.onToggleSaved,
+    required this.onTap,
+  });
+
+  final LocalPerson person;
+  final bool saved;
+  final VoidCallback onToggleSaved;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool freeNow =
+        person.availability == Availability.today ||
+        person.availability == Availability.tomorrow;
+
+    return Material(
+      color: context.palette.surface,
+      borderRadius: AppRadius.cardAll,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  AvatarCircle(initials: person.initials, size: 56),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '${person.name}, ${person.age}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: context.palette.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.place_outlined,
+                              size: 13,
+                              color: context.palette.inkMuted,
+                            ),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                person.neighbourhood,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 12.5,
+                                  color: context.palette.inkMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (freeNow) ...<Widget>[
+                          const SizedBox(height: 6),
+                          _FreePill(
+                            label: person.availability == Availability.today
+                                ? 'Free today'
+                                : 'Free tomorrow',
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: onToggleSaved,
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      saved
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      size: 20,
+                      color: saved
+                          ? context.palette.brandDeep
+                          : context.palette.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                person.oneLiner,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: context.palette.ink,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: <Widget>[
+                  for (final String interest in person.interests.take(3))
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.palette.chipTint,
+                        borderRadius: AppRadius.pillAll,
+                      ),
+                      child: Text(
+                        '· $interest',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: context.palette.brandDeep,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Free today" — the first thing a traveller looks for on this screen.
+class _FreePill extends StatelessWidget {
+  const _FreePill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: context.palette.success.withValues(alpha: 0.12),
+        borderRadius: AppRadius.pillAll,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: context.palette.success,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: context.palette.success,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

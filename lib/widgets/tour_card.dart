@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import 'tour_photo.dart';
 import '../models/tour.dart';
 import 'avatar_circle.dart';
 import 'bookmark_badge.dart';
@@ -91,7 +92,7 @@ class TourCard extends StatelessWidget {
               _buildAuthorRow(context),
               AspectRatio(
                 aspectRatio: _photoAspect,
-                child: Image.asset(tour.image, fit: BoxFit.cover),
+                child: TourPhoto(image: tour.image),
               ),
               _buildCaption(context),
             ],

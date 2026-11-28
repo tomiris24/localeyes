@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { optionalUser } from '../auth.js';
 import { LocalPerson } from '../models/local_person.js';
 import { MeetupRequest } from '../models/meetup_request.js';
 
@@ -23,7 +24,7 @@ localsRouter.get('/:id', async (req, res) => {
 });
 
 // The meetup form posts here; the local answers it in a later milestone.
-localsRouter.post('/:id/meetups', async (req, res) => {
+localsRouter.post('/:id/meetups', optionalUser, async (req, res) => {
   const person = await LocalPerson.findOne({ id: req.params.id }).lean();
   if (!person) return res.status(404).json({ error: 'Local not found' });
 
@@ -34,6 +35,7 @@ localsRouter.post('/:id/meetups', async (req, res) => {
 
   const request = await MeetupRequest.create({
     localId: person.id,
+    travellerId: req.user?.id ?? null,
     travellerName,
     when,
     meetingPlace,
