@@ -8,6 +8,7 @@ import '../models/meetup.dart';
 import '../state/data_store.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tag_chip.dart';
+import 'chat_screen.dart';
 
 /// "Let's meet" requests, from either side: what a traveller asked for, or
 /// what came in for this account's local profile.
@@ -114,7 +115,7 @@ class _MeetupsScreenState extends State<MeetupsScreen> {
                 itemCount: list.length,
                 separatorBuilder: (_, _) =>
                     const SizedBox(height: AppSpacing.md),
-                itemBuilder: (BuildContext context, int index) => _MeetupCard(
+                itemBuilder: (BuildContext context, int index) => MeetupCard(
                   meetup: list[index],
                   incoming: widget.incoming,
                   busy: _busyId == list[index].id,
@@ -130,8 +131,10 @@ class _MeetupsScreenState extends State<MeetupsScreen> {
   }
 }
 
-class _MeetupCard extends StatelessWidget {
-  const _MeetupCard({
+/// One request, from whichever side is looking at it.
+class MeetupCard extends StatelessWidget {
+  const MeetupCard({
+    super.key,
     required this.meetup,
     required this.incoming,
     required this.busy,
@@ -147,11 +150,25 @@ class _MeetupCard extends StatelessWidget {
   /// traveller. A local who has since left the app is simply not named.
   String _who() {
     if (incoming) return meetup.travellerName;
-    final LocalPerson? person = DataStore.instance.people
-        .where((LocalPerson p) => p.id == meetup.localId)
-        .firstOrNull;
-    return person?.name ?? 'A local';
+    return _person()?.name ?? 'A local';
   }
+
+  LocalPerson? _person() => DataStore.instance.people
+      .where((LocalPerson p) => p.id == meetup.localId)
+      .firstOrNull;
+
+  /// The account on the other side of this request, or empty when there is
+  /// nobody to write to — a request sent before accounts existed, or a local
+  /// who has since left.
+  String _peerId() =>
+      incoming ? meetup.travellerId : (_person()?.ownerId ?? '');
+
+  void _openChat(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (BuildContext context) =>
+          ChatScreen(peerId: _peerId(), peerName: _who()),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +212,18 @@ class _MeetupCard extends StatelessWidget {
           if (meetup.message.isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
             Text(meetup.message, style: text.bodyMedium),
+          ],
+          if (meetup.status == MeetupStatus.accepted &&
+              _peerId().isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _openChat(context),
+                icon: const Icon(Icons.forum_outlined, size: 18),
+                label: Text('Message ${_who().split(' ').first}'),
+              ),
+            ),
           ],
           if (incoming && pending) ...<Widget>[
             const SizedBox(height: AppSpacing.md),
