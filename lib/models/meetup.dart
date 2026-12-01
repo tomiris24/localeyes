@@ -17,6 +17,7 @@ class Meetup {
   const Meetup({
     required this.id,
     required this.localId,
+    required this.travellerId,
     required this.travellerName,
     required this.when,
     required this.meetingPlace,
@@ -27,6 +28,7 @@ class Meetup {
   factory Meetup.fromJson(Map<String, dynamic> json) => Meetup(
     id: asString(json['_id'], asString(json['id'])),
     localId: asString(json['localId']),
+    travellerId: asString(json['travellerId']),
     travellerName: asString(json['travellerName'], 'A traveller'),
     when: asString(json['when']),
     meetingPlace: asString(json['meetingPlace']),
@@ -36,6 +38,11 @@ class Meetup {
 
   final String id;
   final String localId;
+
+  /// The account that asked. Empty when the request predates accounts — the
+  /// local can still read it, but there is nobody to open a chat with.
+  final String travellerId;
+
   final String travellerName;
   final String when;
   final String meetingPlace;

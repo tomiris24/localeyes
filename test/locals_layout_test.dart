@@ -5,7 +5,10 @@ import 'package:localeyes/main.dart';
 import 'package:localeyes/models/local_person.dart';
 import 'package:localeyes/screens/become_local_screen.dart';
 import 'package:localeyes/screens/local_profile_screen.dart';
+import 'package:localeyes/models/meetup.dart';
+import 'package:localeyes/screens/chat_screen.dart';
 import 'package:localeyes/screens/meetup_request_screen.dart';
+import 'package:localeyes/screens/meetups_screen.dart';
 import 'package:localeyes/screens/spots_screen.dart';
 import 'package:localeyes/state/app_state.dart';
 import 'package:localeyes/widgets/local_card.dart';
@@ -262,6 +265,44 @@ void main() {
 
       expect(state.isLocalSaved(person.id), isTrue);
       expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+    });
+
+    testWidgets('a confirmed meetup opens the chat with the traveller', (
+      WidgetTester tester,
+    ) async {
+      await _setSize(tester, const Size(390, 844));
+
+      // Agreeing to meet is not the end of it: the two of them still have to
+      // arrange the detail, so the card has to lead somewhere.
+      const Meetup confirmed = Meetup(
+        id: 'm-1',
+        localId: 'l1',
+        travellerId: 'u-42',
+        travellerName: 'Aisha Nurlan',
+        when: 'Saturday morning',
+        meetingPlace: 'Arbat, by the fountain',
+        message: 'Would love to see the city with somebody who lives here.',
+        status: MeetupStatus.accepted,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MeetupCard(
+              meetup: confirmed,
+              incoming: true,
+              busy: false,
+              onAnswer: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Message Aisha'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChatScreen), findsOneWidget);
     });
   });
 }
