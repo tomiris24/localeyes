@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import mongoose from 'mongoose';
 
+import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
 import { bookingsRouter } from './routes/bookings.js';
 import { catalogRouter } from './routes/catalog.js';
@@ -10,6 +11,7 @@ import { eventsRouter } from './routes/events.js';
 import { localsRouter } from './routes/locals.js';
 import { meetupsRouter } from './routes/meetups.js';
 import { meRouter } from './routes/me.js';
+import { plansRouter } from './routes/plans.js';
 import { spotsRouter } from './routes/spots.js';
 import { taxonomyRouter } from './routes/taxonomy.js';
 import { toursRouter } from './routes/tours.js';
@@ -39,6 +41,8 @@ export function createApp() {
   // Photographs arrive as base64 in a JSON body, so the default 100 kB limit
   // is far too small; 8 MB leaves room for a 3 MB picture once encoded.
   app.use(express.json({ limit: '8mb' }));
+  // The admin page approves a claim with a plain form post.
+  app.use(express.urlencoded({ extended: false }));
 
   // The uploaded pictures, served straight off disk.
   app.use('/uploads', express.static(uploadsDir.pathname));
@@ -62,6 +66,8 @@ export function createApp() {
     authRouter,
   );
   app.use('/api/me', meRouter);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/plans', plansRouter);
   app.use('/api/bookings', bookingsRouter);
   app.use('/api/meetups', meetupsRouter);
   app.use('/api/events', eventsRouter);

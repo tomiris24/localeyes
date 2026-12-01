@@ -262,14 +262,19 @@ can be argued with; a model without them is a slide.
 
 ## 10. What is still open before the defense
 
-1. **Open the Drive folder** to "anyone with the link" — the rubric asks for
-   an open-access link on a slide, and it is currently private.
-2. **Cut 3 clips of 15–30 seconds** and embed them in the deck: the clearest
+Closed since this brief was first written:
+
+- **The Drive folder is open** to anyone with the link, as the rubric asks.
+- **A link testers can open** — the web build is live at
+  <https://tomiris24.github.io/localeyes/>, served by GitHub Pages against the
+  API on Render and a MongoDB Atlas cluster. The panel can use the product
+  rather than watch a video of it.
+- **Instructor name and submission date** are on the title slide.
+
+Still open:
+
+1. **Cut 3 clips of 15–30 seconds** and embed them in the deck: the clearest
    statement of the problem, a guide on lost days, and one moment where a
    tester got stuck.
-3. ~~A link testers can open~~ — **done**: the web build is live at
-   <https://tomiris24.github.io/localeyes/>, served by GitHub Pages against
-   the API on Render and MongoDB Atlas. The panel can use the product rather
-   than watch a video of it.
-4. **Per-task usability numbers** from the recordings.
-5. **Instructor name and submission date** on the title slide.
+2. **Per-task usability numbers** from the recordings — the Product Iteration
+   Matrix says what changed, not yet how long each task took.

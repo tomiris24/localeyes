@@ -22,6 +22,10 @@ services:
       # it, so changing it signs everybody out.
       - key: JWT_SECRET
         generateValue: true
+      # Unlocks /api/admin. Generated and kept by Render; without it the
+      # admin routes do not exist.
+      - key: ADMIN_KEY
+        generateValue: true
       # The MongoDB Atlas connection string.
       - key: MONGODB_URI
         sync: false

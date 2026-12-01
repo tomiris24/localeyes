@@ -24,6 +24,7 @@ import 'guide_profile_screen.dart';
 import 'meetups_screen.dart';
 import 'policy_screen.dart';
 import 'my_tours_screen.dart';
+import 'plans_screen.dart';
 import 'saved_screen.dart';
 import 'trip_notes_screen.dart';
 
@@ -247,6 +248,20 @@ class ProfileScreen extends StatelessWidget {
                                         : ChipTone.outline,
                                     dense: true,
                                   ),
+                                  // Only a guide pays for a tier, so a
+                                  // traveller is not shown one at all.
+                                  if (account != null &&
+                                      account.role == UserRole.guide)
+                                    TagChip(
+                                      label: account.plan.label,
+                                      icon: account.plan.isPaid
+                                          ? Icons.workspace_premium_outlined
+                                          : Icons.storefront_outlined,
+                                      tone: account.plan.isPaid
+                                          ? ChipTone.success
+                                          : ChipTone.outline,
+                                      dense: true,
+                                    ),
                                 ],
                               ),
                             ],
@@ -292,6 +307,19 @@ class ProfileScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (BuildContext context) => const MyToursScreen(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _MenuTile(
+                  icon: Icons.workspace_premium_outlined,
+                  title: 'Plans',
+                  subtitle: account.plan.isPaid
+                      ? 'You are on ${account.plan.label}'
+                      : 'Pay less of each booking',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) => const PlansScreen(),
                     ),
                   ),
                 ),

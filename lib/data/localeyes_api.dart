@@ -4,6 +4,7 @@ import '../models/booking.dart';
 import '../models/catalog_item.dart';
 import '../models/meetup.dart';
 import '../models/message.dart';
+import '../models/plan_offer.dart';
 import '../models/local_person.dart';
 import '../models/spot.dart';
 import '../models/taxonomy.dart';
@@ -263,6 +264,31 @@ class LocalEyesApi {
           body: <String, Object?>{'status': status.name},
         ),
       );
+
+  // --- Plans --------------------------------------------------------------
+
+  /// The tiers and where to send the transfer. Public, so a guide can see
+  /// the price before deciding.
+  Future<PlanCatalog> fetchPlans() async =>
+      PlanCatalog.fromJson(await _client.getObject('/plans'));
+
+  /// "I have paid for this tier." Opens a request; it grants nothing until
+  /// the transfer has been matched on our side.
+  Future<PlanRequest> requestPlan({
+    required AccountPlan plan,
+    required String note,
+  }) async => PlanRequest.fromJson(
+    await _client.post(
+      '/plans/request',
+      body: <String, Object?>{'plan': plan.name, 'note': note},
+    ),
+  );
+
+  /// The last request this account made, or null if it never made one.
+  Future<PlanRequest?> fetchMyPlanRequest() async {
+    final Map<String, dynamic> body = await _client.getObject('/plans/request');
+    return body.isEmpty ? null : PlanRequest.fromJson(body);
+  }
 
   /// "Become a local": publishes the profile the Locals tab lists.
   Future<LocalPerson> publishLocalProfile(Map<String, Object?> profile) async =>
