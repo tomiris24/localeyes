@@ -128,14 +128,36 @@ void main() {
       );
     });
 
-    testWidgets('a dot before the @ is rejected', (WidgetTester tester) async {
+    testWidgets('an address with no name is rejected', (
+      WidgetTester tester,
+    ) async {
       await _pumpForm(tester);
-      await _fill(tester, 'Email address', 'tomiris.s@narxoz');
+      await _fill(tester, 'Email address', '@narxoz.kz');
       await _submit(tester);
 
       expect(
         find.text('Enter a valid email, for example name@narxoz.kz'),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('a dot in the name is accepted', (WidgetTester tester) async {
+      await _pumpForm(tester);
+      await _fill(tester, 'Full name', 'Tomiris Suleimenova');
+      await _fill(tester, 'Email address', 'tomiris.suleimenova@narxoz.kz');
+      await _fill(tester, 'Password', 'secret123');
+      await _fill(tester, 'Confirm password', 'secret123');
+      await _submit(tester);
+
+      // name.surname@domain is how most university and company mailboxes are
+      // written; the form used to reject every one of them.
+      expect(
+        find.text('Enter a valid email, for example name@narxoz.kz'),
+        findsNothing,
+      );
+      expect(
+        find.text('Email must contain a dot, for example name@narxoz.kz'),
+        findsNothing,
       );
     });
 

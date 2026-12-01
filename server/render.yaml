@@ -7,6 +7,10 @@ services:
     name: localeyes-api
     runtime: node
     plan: free
+    # Keep this the same region as the Atlas cluster — a free instance is slow
+    # enough without every query crossing an ocean. Drop the line if Render
+    # refuses it for a free service.
+    region: frankfurt
     rootDir: server
     buildCommand: npm ci
     startCommand: npm start
