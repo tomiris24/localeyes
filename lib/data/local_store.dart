@@ -28,7 +28,6 @@ class LocalStore {
 
   /// The photo diary, as one JSON string. Only the paths are here — the
   /// photographs themselves sit in the app's own folder.
-  static const String momentsKey = 'trip_moments';
 
   /// Where older builds kept the token. Only read now, to move it across.
   static const String legacyTokenKey = 'auth.token';
@@ -112,11 +111,4 @@ class LocalStore {
 
   static Future<void> setNotesJson(String value) =>
       prefs.setString(notesKey, value);
-
-  // --- Trip moments -------------------------------------------------------
-
-  static String? get momentsJson => prefs.getString(momentsKey);
-
-  static Future<void> setMomentsJson(String value) =>
-      prefs.setString(momentsKey, value);
 }

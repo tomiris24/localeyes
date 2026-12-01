@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -70,12 +69,10 @@ class RouteApi {
       throw const RouteException(
         'The routing service took too long. Try again in a moment.',
       );
-    } on SocketException {
-      throw const RouteException(
-        "You're offline, so the route cannot be built.",
-      );
     } on http.ClientException {
-      throw const RouteException("Couldn't reach the routing service.");
+      throw const RouteException(
+        "Couldn't reach the routing service. Check your connection.",
+      );
     }
 
     if (response.statusCode != 200) {

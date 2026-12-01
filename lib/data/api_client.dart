@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 /// A request that did not come back with usable data.
 ///
 /// Carries a message already written for the screen, so no widget has to turn
-/// a `SocketException` into English itself.
+/// a dropped connection into English itself.
 class ApiException implements Exception {
   const ApiException(this.message, {this.code});
 
@@ -166,14 +165,11 @@ class ApiClient {
         'The server took longer than 10 seconds to answer. '
         'Check that it is running and try again.',
       );
-    } on SocketException {
-      throw const ApiException(
-        'Cannot reach the LocalEyes server. Start it with '
-        '`npm start` in server/, then retry.',
-      );
     } on http.ClientException {
+      // On web and on a phone alike, a refused, dropped or blocked connection
+      // arrives here — `dart:io` sockets are not available in a browser.
       throw const ApiException(
-        'The connection dropped before the answer arrived. Try again.',
+        'Cannot reach the LocalEyes server. Check your connection and retry.',
       );
     }
 

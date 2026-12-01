@@ -13,7 +13,6 @@ import '../state/auth_controller.dart';
 import 'spots_screen.dart';
 import 'store_screen.dart';
 import 'tour_editor_screen.dart';
-import 'trip_moments_screen.dart';
 import 'trip_notes_screen.dart';
 
 /// Root screen of the app: four tabs around the centre action, in
@@ -86,12 +85,6 @@ class _HomeShellState extends State<HomeShell> {
               title: 'Guide picks',
               subtitle: 'Kit the guides suggest for their tours',
               onTap: () => _push(sheetContext, const StoreScreen()),
-            ),
-            _CreateAction(
-              icon: Icons.photo_camera_outlined,
-              title: 'Trip moments',
-              subtitle: 'Photos with the place they were taken',
-              onTap: () => _push(sheetContext, const TripMomentsScreen()),
             ),
             _CreateAction(
               icon: Icons.checklist_rounded,

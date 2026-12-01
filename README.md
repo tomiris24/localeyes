@@ -58,9 +58,6 @@ guide **fill empty dates with clients they can trust**.
    grid button in the Explore app bar).
 9. **Cart** — what the badge counts: every added tour, a delete button on each
    row, the total, and "Clear All".
-10. **Trip moments** — the geotagged photo diary: a photo from the camera or
-    the library, the GPS fix it was taken at, a caption, and the entries as a
-    feed (reached from the centre button of the bottom bar).
 
 ## Interactive features (StatefulWidget + setState)
 
@@ -77,7 +74,7 @@ guide **fill empty dates with clients they can trust**.
 | Sign in / sign up switch, live validation, password visibility, terms checkbox, role dropdown | `lib/screens/auth_screen.dart` |
 | Catalog list / grid toggle, pull-to-refresh, swipe-to-delete with undo | `lib/screens/catalog_screen.dart` |
 | Global cart: add-to-cart toggles, live app-bar badge, total, Clear All | `lib/bloc/cart/cart_bloc.dart` |
-| Camera / gallery photo, GPS fix with a spinner, caption, diary feed | `lib/screens/trip_moments_screen.dart` |
+| Photo from the camera or the library, uploaded as the tour's cover | `lib/screens/tour_editor_screen.dart` |
 
 Saved tours and saved locals live in one `ChangeNotifier`
 (`lib/state/app_state.dart`) shared through an `InheritedNotifier`, so the
@@ -290,12 +287,11 @@ sign-up form at four sizes, with every field in its error state — the
 tallest the form can get. `test/locals_layout_test.dart` covers the locals
 screens, `test/catalog_test.dart` checks both catalog views at 320×568,
 390×844 and 768×1024 including the grid after a scroll, and
-`test/cart_bloc_test.dart` does the same for the feed with a full cart, and
-`test/trip_moments_test.dart` for the photo diary with an entry in it.
+`test/cart_bloc_test.dart` does the same for the feed with a full cart.
 
 ```
 flutter test
-# 159 tests passed
+# 148 tests passed
 flutter analyze
 # No issues found
 ```
@@ -346,22 +342,19 @@ lib/
 ├── bloc/          auth/ — AuthCubit and its four states (Equatable)
 │                  cart/ — CartBloc, its events and CartState
 ├── models/        guide.dart, review.dart, tour.dart, local_person.dart,
-│                  spot.dart, catalog_item.dart, cart_item.dart,
-│                  trip_moment.dart — one geotagged diary photo
+│                  spot.dart, catalog_item.dart, cart_item.dart
 ├── data/          local_store.dart — SharedPreferences, opened in main()
 │                  api_client.dart — JSON over HTTP, errors already in English
 │                  localeyes_api.dart — every call to our own backend
-│                  location_service.dart — the GPS, with its refusals in words
 │                  route_api.dart, store_api.dart — the two public APIs
 ├── state/         app_state.dart — saved tours and locals (AppScope)
 │                  auth_controller.dart — the session and the token
 │                  data_store.dart — what the server answered, in memory
 │                  settings_controller.dart — theme and name, from the phone
 │                  notes_controller.dart — the notes list, JSON on the phone
-│                  moments_controller.dart — the photo diary, JSON on the phone
 ├── screens/       home_shell, discovery, tour_detail, saved, cart, profile,
 │                  auth_gate, auth, locals, local_profile, meetup_request, spots,
-│                  become_local, catalog, trip_notes, trip_moments
+│                  become_local, catalog, trip_notes, map
 └── widgets/       tour_card, cover_header, booking_bar, bookmark_badge,
                    tag_chip, rating_stars, fact_tile, guide_strip,
                    quantity_stepper, avatar_circle, section_header,
@@ -467,7 +460,6 @@ the app being force-quit:
 | `app_theme_dark_mode` | the dark-mode switch — `bool`, absent means "follow the phone" |
 | `user_display_name` | the name on the profile, read back as `Guest User` when nothing was saved |
 | `trip_notes` | the whole notes list as one JSON string |
-| `trip_moments` | the photo diary as one JSON string — captions, coordinates, timestamps and the **path** of each photo; the photographs themselves are copied into the app's documents folder, which is where a 2 MB JPEG belongs |
 
 `main()` is `async`: it calls `WidgetsFlutterBinding.ensureInitialized()` and
 `await LocalStore.init()` **before** `runApp`, so the saved appearance is
@@ -496,45 +488,32 @@ the wrong place for a password or a token. The session token sits there today
 (`auth.token`); the iOS Keychain / Android Keystore, through
 `flutter_secure_storage`, is where it belongs before this ships.
 
-## Camera, photo library and GPS — trip moments
+## Camera and photo library
 
-`lib/screens/trip_moments_screen.dart` is the one screen that talks to the
-hardware: `image_picker` for the camera and the library, `geolocator` for the
-fix. Nothing it produces leaves the phone.
+`lib/screens/tour_editor_screen.dart` is where a guide puts a cover on the
+tour they publish: `image_picker` opens the camera or the library, and the
+bytes go to our own API as base64 in the same JSON everything else uses, so
+there is no second upload path to secure.
 
 | Piece | How it is built |
 | --- | --- |
-| **Two sources** | "Take photo" → `ImageSource.camera`, "Pick gallery" → `ImageSource.gallery`, both through one `_pick()` |
-| **Compression** | `imageQuality: 80, maxWidth: 1080` on the picker itself — a 12 MP photo arrives as a few hundred KB, and the diary never shows it larger than the screen |
-| **Keeping the file** | the picked file is *copied* out of the picker's cache into the app's documents folder, because the system empties that cache whenever it likes |
-| **Preview** | `Image.file` inside a `ClipRRect` at 16:10, or a camera icon when nothing is picked yet |
-| **The fix** | `Geolocator.getCurrentPosition(accuracy: high)` behind `lib/data/location_service.dart`, with a `CircularProgressIndicator` on the button while it is in flight and the button disabled so one tap cannot start three |
-| **Readings** | latitude and longitude at six decimals, accuracy as `± 12.4 m`, the timestamp as `2026-11-24 14:30:15` — a dash, never a zero, before the first fix |
-| **The entry** | caption + photo path + coordinates + time, saved through `MomentsController` and listed newest-first with a thumbnail, a delete button and an UNDO |
+| **Two sources** | the sheet offers the camera and the library, both through one `ImagePicker().pickImage()` |
+| **Compression** | `imageQuality: 85, maxWidth: 2000` on the picker itself — a 12 MP photo arrives as a few hundred KB |
+| **The upload** | `XFile.readAsBytes()` → base64 → `POST /api/uploads`, which answers with the path the tour then carries. Reading bytes rather than a `File` is also what lets this screen work in the browser |
+| **While it flies** | the button becomes a spinner and is disabled, so one tap cannot start three uploads |
 
 ### Permissions
 
 | Platform | Keys |
 | --- | --- |
-| `android/app/src/main/AndroidManifest.xml` | `CAMERA`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `READ_MEDIA_IMAGES` (plus `READ_EXTERNAL_STORAGE` capped at SDK 32 for older phones) |
-| `ios/Runner/Info.plist` | `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSLocationWhenInUseUsageDescription` |
+| `android/app/src/main/AndroidManifest.xml` | `CAMERA`, `READ_MEDIA_IMAGES` (plus `READ_EXTERNAL_STORAGE` capped at SDK 32 for older phones) |
+| `ios/Runner/Info.plist` | `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` |
 
 **Why the iOS strings are mandatory.** On iOS the permission dialog *is* the
 string: `NSCameraUsageDescription` is the sentence the system shows when the
 camera is first opened. Without the key there is nothing to show, so iOS
 terminates the app on the spot — and App Store review rejects the build before
 that.
-
-**What "Don't ask again" means on Android.** The system stops showing the
-dialog: `requestPermission()` returns straight away with
-`deniedForever`, and no amount of asking will change it. So the app stops
-asking and offers the only thing that still works — a SnackBar with a
-**SETTINGS** action that calls `Geolocator.openAppSettings()`. The same
-applies to the GPS being switched off entirely: the service check comes first
-and the way out is `Geolocator.openLocationSettings()`. Nothing here throws at
-the traveller: a refused permission saves the moment without coordinates, and
-`TripMoment.coordinatesLabel` says "No location saved" instead of showing
-`0.0000° N`.
 
 ## Nothing is kept on the phone alone
 
@@ -628,10 +607,74 @@ Widget tests never touch the network: `test/fixtures/fake_server.dart` answers
 the same endpoints from `server/seed/`, so the fixtures cannot drift away from
 what the app really receives.
 
+## The web build
+
+The same code runs in a browser — `flutter build web` — which is how the app
+is shared with somebody who has neither Xcode nor an Android phone. Two
+things had to change for it: the data layer no longer imports `dart:io`
+(a browser has no sockets, so a refused connection arrives as
+`http.ClientException`), and the tour photo is read as bytes rather than as a
+`File`.
+
+Locally, with the API already running:
+
+```bash
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000/api
+```
+
+### Putting it online, for free
+
+The app is static files, the API is not, so they are hosted separately.
+
+| Piece | Where | Cost |
+| --- | --- | --- |
+| The database | MongoDB Atlas, M0 cluster | free |
+| The API | Render, free web service | free |
+| The app | GitHub Pages | free |
+
+1. **Atlas** — create a free M0 cluster and a database user, and copy the
+   connection string. Under *Network Access*, an IP allowlist of `0.0.0.0/0`
+   is what Render's rotating addresses need; the password in the connection
+   string is what keeps the database closed.
+2. **Render** — *New → Blueprint*, point it at this repository. It reads
+   `server/render.yaml`, generates `JWT_SECRET` itself and asks for
+   `MONGODB_URI` (the Atlas string) and `ALLOWED_ORIGINS` (the site below,
+   e.g. `https://tomiris24.github.io`).
+3. **Seed the database once**, from your own machine rather than from Render —
+   a free Render service has no shell, and Atlas is reachable from anywhere:
+
+   ```bash
+   cd server
+   MONGODB_URI='<the Atlas connection string>' npm run seed
+   ```
+4. **GitHub Pages** — in *Settings → Pages* set the source to **GitHub
+   Actions**, then in *Settings → Secrets and variables → Actions →
+   Variables* add `API_BASE_URL` with the Render address plus `/api`
+   (e.g. `https://localeyes-api.onrender.com/api`). Every push to `main` then
+   builds and publishes through `.github/workflows/deploy-web.yml`.
+
+What the free tiers cost in behaviour: a Render free service sleeps after 15
+minutes of no traffic, so the first request after a quiet spell takes about a
+minute while it wakes. Its disk is also wiped on every restart, so the tour
+photos under `server/uploads/` do not survive one — demo tours should use the
+images that ship in `assets/`.
+
+### What keeps it safe
+
+| Risk | What is in place |
+| --- | --- |
+| Anybody's site calling the API from a browser | `ALLOWED_ORIGINS` — CORS is open only in local development, where the list is empty |
+| A forged session token | the server refuses to start in production without `JWT_SECRET`, instead of quietly signing with the development secret that is in this repository |
+| Password guessing | 20 attempts per IP per 15 minutes on `/api/auth`, in `server/src/rate_limit.js` |
+| Passwords leaking | only a bcrypt hash is stored, and it never leaves the server |
+| Secrets in the repository | `.env` is git-ignored; `server/.env.example` holds the names and nothing else |
+
 ## Roadmap
 
 * **Milestone 2** — REST API over MongoDB ✅, chat and real accounts next.
 * **Milestone 3** — BLoC for the cart and the sign-in form ✅, the camera and
-  the GPS in the trip diary ✅, local database and AI matching next.
+  the photo library ✅, local database and AI matching next.
+* **Milestone 4** — the web build, published to GitHub Pages against the API
+  on Render ✅.
 
 

@@ -6,8 +6,6 @@
          location permissions are asked for together; Android gives coarse
          alone if the traveller picks "approximate". -->
     <uses-permission android:name="android.permission.CAMERA"/>
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Android 13+; older releases read the library through READ_EXTERNAL_STORAGE. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -16,7 +14,7 @@
     <!-- The app still runs without a camera, so this is not a filter on the store. -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
-        android:label="localeyes"
+        android:label="LocalEyes"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -187,7 +187,9 @@ class _AuthScreenState extends State<AuthScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          SnackBar(content: Text('Welcome, ${state.username.split(' ').first}')),
+          SnackBar(
+            content: Text('Welcome, ${state.username.split(' ').first}'),
+          ),
         );
     }
   }
@@ -223,45 +225,81 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Widget _form(BuildContext context, AuthState state) {
     return Scaffold(
-      backgroundColor: context.palette.tintedCanvas,
+      // The sheet's colour, so the page has nothing to show beneath the form
+      // once the photograph has scrolled away.
+      backgroundColor: context.palette.surface,
       resizeToAvoidBottomInset: false,
-      body: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          Image.asset('assets/images/koktobe.jpg', fit: BoxFit.cover),
-          ColoredBox(color: context.palette.photoScrim),
-          SafeArea(
-            bottom: false,
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                // Logging in is two fields, so the photograph keeps more of
-                // the screen; signing up gives the room back to the form.
-                final double hero =
-                    constraints.maxHeight * (_isRegister ? 0.30 : 0.38);
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          // Logging in is two fields, so the photograph keeps more of the
+          // screen; signing up gives the room back to the form.
+          final double hero =
+              constraints.maxHeight * (_isRegister ? 0.30 : 0.38);
+          const double dip = SheetShape.cornerRadius;
 
-                return Column(
+          // One scroll view for the whole page: the photograph is the first
+          // block of the page, not a backdrop pinned behind it, so it scrolls
+          // up with the form.
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    // A floor, not a fixed height: with a large text scale the
-                    // headline takes what it needs instead of overflowing.
+                    // A floor, not a fixed height: with a large text scale
+                    // the headline takes what it needs instead of
+                    // overflowing.
                     ConstrainedBox(
                       constraints: BoxConstraints(minHeight: hero),
-                      child: _hero(context),
+                      child: _hero(context, dip),
                     ),
                     Expanded(child: _sheet(context, state)),
                   ],
-                );
-              },
+                ),
+              ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  /// The photograph half: the mark, and what the app is for.
-  Widget _hero(BuildContext context) {
-    return Padding(
+  /// The photograph half: the picture, the mark, and what the app is for.
+  ///
+  /// The picture bleeds [dip] past the bottom of the block, because the top
+  /// corners of the sheet below are rounded off and have to show the
+  /// photograph rather than the canvas.
+  Widget _hero(BuildContext context, double dip) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: -dip,
+          child: Image.asset('assets/images/mangystau.jpg', fit: BoxFit.cover),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: -dip,
+          child: ColoredBox(color: context.palette.photoScrim),
+        ),
+        // The picture runs under the status bar; only the words keep clear
+        // of it.
+        SafeArea(bottom: false, child: _heroText(context)),
+      ],
+    );
+  }
+
+  Widget _heroText(BuildContext context) {
+    return Container(
+      // Full width, because the words are what the photograph behind them is
+      // sized against.
+      width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
         AppSpacing.md,
@@ -271,27 +309,14 @@ class _AuthScreenState extends State<AuthScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              const BrandMark(color: Colors.white, size: 21),
-              const Spacer(),
-              Transform.rotate(
-                angle: 0.6,
-                child: const Icon(
-                  Icons.flight_rounded,
-                  color: Colors.white,
-                  size: 26,
-                ),
-              ),
-            ],
-          ),
+          const BrandMark(color: Colors.white, size: 26),
           const SizedBox(height: AppSpacing.xl),
           Text.rich(
             TextSpan(
               children: <InlineSpan>[
-                const TextSpan(text: 'Explore the\nworld '),
+                const TextSpan(text: 'Be a traveler,\nnot a '),
                 TextSpan(
-                  text: 'together',
+                  text: 'tourist',
                   style: TextStyle(color: context.palette.brand),
                 ),
               ],
@@ -326,107 +351,92 @@ class _AuthScreenState extends State<AuthScreen> {
     // needs fewer fields than signing up, so the form is laid out against the
     // full height and the "New here?" line sits on the bottom edge instead of
     // leaving a hole under it. When the fields do not fit — sign-up on a small
-    // phone — the spacer collapses and the sheet scrolls.
-    return ClipPath(
-      clipper: const SheetClipper(),
+    // phone — the spacer collapses and the page scrolls.
+    return ClipRRect(
+      borderRadius: SheetShape.border,
       child: ColoredBox(
         color: context.palette.surface,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final EdgeInsets padding = EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.xxl,
-              AppSpacing.xl,
-              MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl,
-            );
-
-            return SingleChildScrollView(
-              padding: padding,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - padding.vertical,
-                ),
-                child: IntrinsicHeight(
-                  child: Form(
-                    key: _formKey,
-                    autovalidateMode: _autovalidate,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        _modeToggle(context),
-                        const SizedBox(height: AppSpacing.lg),
-                        // The same message the SnackBar carried, but this
-                        // one stays until the next attempt.
-                        if (state is AuthError) ...<Widget>[
-                          _ServerMessage(message: state.message),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                        if (_isRegister) ...<Widget>[
-                          _field(
-                            controller: _nameController,
-                            hint: 'Full name',
-                            icon: Icons.person_outline_rounded,
-                            validator: _validateName,
-                            capitalise: true,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                        _field(
-                          controller: _emailController,
-                          hint: 'Email address',
-                          icon: Icons.mail_outline_rounded,
-                          validator: _validateEmail,
-                          keyboardType: TextInputType.emailAddress,
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        _field(
-                          controller: _passwordController,
-                          hint: 'Password',
-                          icon: Icons.lock_outline_rounded,
-                          validator: _validatePassword,
-                          obscure: _obscurePassword,
-                          onToggleObscure: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
-                          onChanged: (_) {
-                            if (_autovalidate != AutovalidateMode.disabled) {
-                              _formKey.currentState!.validate();
-                            }
-                          },
-                        ),
-                        if (_isRegister) ...<Widget>[
-                          const SizedBox(height: AppSpacing.md),
-                          _field(
-                            controller: _confirmController,
-                            hint: 'Confirm password',
-                            icon: Icons.lock_outline_rounded,
-                            validator: _validateConfirm,
-                            obscure: _obscureConfirm,
-                            onToggleObscure: () => setState(
-                              () => _obscureConfirm = !_obscureConfirm,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          _roleToggle(context),
-                        ],
-                        const SizedBox(height: AppSpacing.lg),
-                        _primaryButton(context, state),
-                        const SizedBox(height: AppSpacing.lg),
-                        _divider(context),
-                        const SizedBox(height: AppSpacing.lg),
-                        _socialButtons(context),
-                        const SizedBox(height: AppSpacing.lg),
-                        if (_isRegister) _consentLine(context),
-                        const Spacer(),
-                        const SizedBox(height: AppSpacing.md),
-                        _switchLine(context),
-                      ],
-                    ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xxl,
+            AppSpacing.xl,
+            MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl,
+          ),
+          child: Form(
+            key: _formKey,
+            autovalidateMode: _autovalidate,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _modeToggle(context),
+                const SizedBox(height: AppSpacing.lg),
+                // The same message the SnackBar carried, but this
+                // one stays until the next attempt.
+                if (state is AuthError) ...<Widget>[
+                  _ServerMessage(message: state.message),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                if (_isRegister) ...<Widget>[
+                  _field(
+                    controller: _nameController,
+                    hint: 'Full name',
+                    icon: Icons.person_outline_rounded,
+                    validator: _validateName,
+                    capitalise: true,
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                _field(
+                  controller: _emailController,
+                  hint: 'Email address',
+                  icon: Icons.mail_outline_rounded,
+                  validator: _validateEmail,
+                  keyboardType: TextInputType.emailAddress,
                 ),
-              ),
-            );
-          },
+                const SizedBox(height: AppSpacing.md),
+                _field(
+                  controller: _passwordController,
+                  hint: 'Password',
+                  icon: Icons.lock_outline_rounded,
+                  validator: _validatePassword,
+                  obscure: _obscurePassword,
+                  onToggleObscure: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  onChanged: (_) {
+                    if (_autovalidate != AutovalidateMode.disabled) {
+                      _formKey.currentState!.validate();
+                    }
+                  },
+                ),
+                if (_isRegister) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  _field(
+                    controller: _confirmController,
+                    hint: 'Confirm password',
+                    icon: Icons.lock_outline_rounded,
+                    validator: _validateConfirm,
+                    obscure: _obscureConfirm,
+                    onToggleObscure: () =>
+                        setState(() => _obscureConfirm = !_obscureConfirm),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _roleToggle(context),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                _primaryButton(context, state),
+                const SizedBox(height: AppSpacing.lg),
+                _divider(context),
+                const SizedBox(height: AppSpacing.lg),
+                _socialButtons(context),
+                const SizedBox(height: AppSpacing.lg),
+                if (_isRegister) _consentLine(context),
+                const Spacer(),
+                const SizedBox(height: AppSpacing.md),
+                _switchLine(context),
+              ],
+            ),
+          ),
         ),
       ),
     );

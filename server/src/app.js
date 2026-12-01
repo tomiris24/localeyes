@@ -13,11 +13,29 @@ import { meRouter } from './routes/me.js';
 import { spotsRouter } from './routes/spots.js';
 import { taxonomyRouter } from './routes/taxonomy.js';
 import { toursRouter } from './routes/tours.js';
+import { rateLimit } from './rate_limit.js';
 import { uploadsDir, uploadsRouter } from './routes/uploads.js';
+
+/// Which sites the browser may call this API from. Empty means "anywhere",
+/// which is what local development wants; a deployment sets the list so a
+/// page on somebody else's domain cannot spend this API's quota.
+function allowedOrigins() {
+  return (process.env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
 
 export function createApp() {
   const app = express();
-  app.use(cors());
+
+  // Render and the like put a proxy in front, so the client address is in
+  // X-Forwarded-For. Without this the rate limiter counts every visitor as
+  // the same one.
+  app.set('trust proxy', 1);
+
+  const origins = allowedOrigins();
+  app.use(cors({ origin: origins.length === 0 ? true : origins }));
   // Photographs arrive as base64 in a JSON body, so the default 100 kB limit
   // is far too small; 8 MB leaves room for a 3 MB picture once encoded.
   app.use(express.json({ limit: '8mb' }));
@@ -32,7 +50,17 @@ export function createApp() {
     });
   });
 
-  app.use('/api/auth', authRouter);
+  // Sign-in and sign-up are the two routes worth guessing at, so they are the
+  // two that are capped.
+  app.use(
+    '/api/auth',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 20,
+      message: 'Too many attempts. Wait a few minutes and try again.',
+    }),
+    authRouter,
+  );
   app.use('/api/me', meRouter);
   app.use('/api/bookings', bookingsRouter);
   app.use('/api/meetups', meetupsRouter);

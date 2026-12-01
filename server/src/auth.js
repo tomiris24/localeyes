@@ -6,7 +6,14 @@ const DEV_SECRET = 'localeyes-dev-secret';
 const TOKEN_LIFETIME = '30d';
 
 function secret() {
-  return process.env.JWT_SECRET || DEV_SECRET;
+  const fromEnv = process.env.JWT_SECRET;
+  if (fromEnv) return fromEnv;
+  // Falling back to a secret that is in the repository would let anybody mint
+  // a token for any account, so a deployment has to set its own.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set when NODE_ENV=production');
+  }
+  return DEV_SECRET;
 }
 
 export function signToken(user) {

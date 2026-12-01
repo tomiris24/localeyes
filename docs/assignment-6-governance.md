@@ -6,7 +6,7 @@ Technologies, Narxoz University**
 Team: Tomiris Suleimenova, Ramazan — two co-founders.
 Venture: LocalEyes, a marketplace that helps travellers choose the right
 local guide in Almaty, and helps independent guides fill empty dates.
-Document date: 25 November 2026.
+Document date: 1 December 2026.
 
 Everything in this document is either a decision the two of us have taken, or
 a fact that can be checked in the product repository. Where a claim is backed
@@ -35,8 +35,8 @@ not get a veto.
 
 | Domain | DRI | Final say on |
 | --- | --- | --- |
-| Market, customers, pricing, fundraising, legal and IP | **Tomiris — CEO / CPO** | What we build next, what we charge, what we sign, how we talk to guides and travellers |
-| Architecture, infrastructure, security, data | **Ramazan — CTO** | How it is built, what the stack is, what ships to production, how data is stored and protected |
+| Company, fundraising, legal and IP; architecture, infrastructure, security, data | **Tomiris — CEO / CTO** | What we sign, how it is built, what the stack is, what ships to production, how data is stored and protected |
+| Product, UX, marketing, customers and pricing | **Ramazan — CPO / CMO** | What we build next, what it looks like, what we charge, how we talk to guides and travellers |
 | Anything crossing both (hiring, equity, a pivot, a contract above 500 000 ₸, anything irreversible) | **Both, jointly** | Requires two yeses — see 2.2 |
 
 Both founders are full-time on the venture after graduation; until then both
@@ -82,9 +82,9 @@ The justification is contribution and risk, not seniority:
 | Factor | Tomiris | Ramazan |
 | --- | --- | --- |
 | Idea and customer discovery (8 guide interviews, traveller research) | Lead | Support |
-| Product and UX | Lead | Support |
+| Product, UX and go-to-market | Support | Lead |
 | Implementation of the MVP (client, API, database) | Shared | Shared |
-| Infrastructure, security, data model | Support | Lead |
+| Infrastructure, security, data model | Lead | Support |
 | Time committed | Full-time from graduation | Full-time from graduation |
 | Capital at risk | Equal | Equal |
 | Opportunity cost | Equal | Equal |
@@ -309,10 +309,22 @@ Full audit: `docs/third-party-licences.md`. Summary:
 - **MongoDB** is SSPL; using a managed Atlas cluster removes the question
   entirely, since we do not offer MongoDB itself as a service.
 - **Fonts and photographs.** Plus Jakarta Sans under the SIL OFL (licence
-  shipped in `assets/fonts/`); demo photographs from Wikimedia Commons under
-  CC0 / CC BY-SA with per-photo attribution carried in the product. CC BY-SA
-  is share-alike, so these are placeholders to be replaced with photographs
-  the guides own.
+  shipped in `assets/fonts/`); the seven tour photographs from Wikimedia
+  Commons under CC0 / CC BY-SA with per-photo attribution carried in the
+  product. CC BY-SA is share-alike, so these are placeholders to be replaced
+  with photographs the guides own.
+- **One photograph is not cleared, and we are saying so.** The picture on the
+  sign-up screen came from a travel blog that licenses nothing, so it is
+  being replaced before the web build is shared. We keep it in this audit
+  rather than quietly swapping it, because the point of an audit is that it
+  catches our own mistakes too.
+- **The brand mark and the app icon are generated images.** We made them with
+  ChatGPT and Gemini, and the providers assign the output to whoever prompted
+  it, so no third party has a claim. The limitation is the other direction: a
+  work with no human author is generally outside copyright, so copyright will
+  not stop a competitor from copying the mark. That is an argument *for* the
+  trademark filing above, not against the mark — registration does not ask
+  who drew it.
 - **Two blockers for commercial use, found by this audit:** the OSRM demo
   routing server (`router.project-osrm.org`) is explicitly not for
   production, and Esri basemap tiles need a paid plan. Both are on hire #1's
@@ -399,12 +411,25 @@ meetup requests); uploads limited by type and size.
 
 ### 8.4 Known gaps, owned and scheduled
 
+### Closed since the last version of this document
+
+Three of the four gaps named here were ours to fix, so we fixed them while
+putting the web build online rather than leaving them on a future hire:
+
+| Was | Now |
+| --- | --- |
+| API over plain HTTP on a laptop | Deployed behind TLS on a managed host; the browser build cannot reach it any other way |
+| JWT secret in a local `.env`, falling back to a secret that is in this repository | The hosting platform generates and holds it, and the server **refuses to start** in production without it (`server/src/index.js`) |
+| No rate limiting on auth | 20 attempts per IP per 15 minutes on `/api/auth` (`server/src/rate_limit.js`) |
+| CORS open to every origin | An allowlist, `ALLOWED_ORIGINS`; open only in local development |
+
+### Still open
+
 | Gap | Risk | Fix | Owner |
 | --- | --- | --- | --- |
-| API runs over HTTP on a development laptop | Interception on a shared network | TLS on a managed host before any external tester | Hire #1, day 30 |
-| JWT secret lives in a local `.env` | Token forgery if the repository leaks | Secret manager of the hosting platform | Hire #1, day 30 |
-| No rate limiting on auth endpoints | Password guessing | Rate limit and lockout | Hire #1, day 60 |
 | No identity verification | "Verified" means nothing yet | Verification vendor | Hire #3, day 60 |
+| Uploaded photographs sit on an ephemeral disk | A restart loses what guides uploaded | Object storage (S3-compatible) | Hire #1, day 30 |
+| The rate limiter counts in one process | Several instances would each count separately | Shared store once the API scales past one instance | Hire #1, when it scales |
 
 Stating these is deliberate: a panel or an investor will find them anyway,
 and a team that names its own gaps with an owner and a date is more credible
@@ -426,7 +451,9 @@ than one that claims there are none.
 | Ownership checks on tours and bookings | `server/src/routes/tours.js`, `server/src/routes/bookings.js` |
 | Honest verification state and counted stats | `lib/screens/profile_screen.dart` |
 | Usage funnel for empirical proof | `server/src/routes/events.js`, `GET /api/events/summary` |
-| Automated checks | 142 tests, `flutter analyze` clean |
+| Automated checks | 148 tests, `flutter analyze` clean |
+| The product running, for anyone to open | The web build, published from `.github/workflows/deploy-web.yml` |
+| CORS allowlist, required production secret, auth rate limit | `server/src/app.js`, `server/src/index.js`, `server/src/rate_limit.js` |
 
 ---
 

@@ -1,0 +1,26 @@
+# Render blueprint for the LocalEyes API.
+#
+# MONGODB_URI and ALLOWED_ORIGINS are marked `sync: false`, so Render asks for
+# them when the blueprint is applied instead of keeping them in this file.
+services:
+  - type: web
+    name: localeyes-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Generated once and kept by Render; every session token is signed with
+      # it, so changing it signs everybody out.
+      - key: JWT_SECRET
+        generateValue: true
+      # The MongoDB Atlas connection string.
+      - key: MONGODB_URI
+        sync: false
+      # The site allowed to call this API, e.g. https://tomiris24.github.io
+      - key: ALLOWED_ORIGINS
+        sync: false

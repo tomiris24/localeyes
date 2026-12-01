@@ -7,13 +7,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>LocalEyes needs your photo library so you can put a picture of your own tour on it, and add photos to your trip diary.</string>
+	<string>LocalEyes needs your photo library so you can put a picture on a tour you publish.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>LocalEyes uses the camera so you can photograph a moment on a tour and save it to your trip diary.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>LocalEyes reads your location while you use it, to tag a diary photo with the place it was taken.</string>
+	<string>LocalEyes uses the camera so you can photograph a tour you publish.</string>
 	<key>CFBundleDisplayName</key>
-	<string>Localeyes</string>
+	<string>LocalEyes</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

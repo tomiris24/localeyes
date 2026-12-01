@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
 
-/// The LocalEyes wordmark: a map pin with an eye in it, and the name.
+/// The LocalEyes wordmark: the pin-and-eye mark, and the name.
 ///
-/// Drawn rather than shipped as an image, so it stays sharp at any size and
-/// can take the colour of whatever it sits on — white over a photograph,
-/// violet on a page.
+/// The mark is the artwork the app icon is cut from, so the two read as one
+/// brand. [color] tints only the name — the mark keeps its own colours, which
+/// hold up on a page and over a photograph alike.
 class BrandMark extends StatelessWidget {
-  const BrandMark({super.key, this.color, this.size = 22, this.showName = true});
+  const BrandMark({
+    super.key,
+    this.color,
+    this.size = 22,
+    this.showName = true,
+  });
 
   final Color? color;
   final double size;
@@ -21,21 +26,29 @@ class BrandMark extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        SizedBox(
-          width: size * 1.15,
+        Image.asset(
+          'assets/images/brand_mark.png',
           height: size * 1.4,
-          child: CustomPaint(painter: _PinPainter(tint)),
+          fit: BoxFit.contain,
         ),
         if (showName) ...<Widget>[
           SizedBox(width: size * 0.38),
-          Text(
-            'LocalEyes',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: size * 0.95,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-              color: tint,
+          // On a narrow phone, or at a large text scale, the name shrinks
+          // rather than running off the edge.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'LocalEyes',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: size * 0.95,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  color: tint,
+                ),
+              ),
             ),
           ),
         ],
@@ -44,56 +57,16 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-class _PinPainter extends CustomPainter {
-  _PinPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.13
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final double r = size.width * 0.42;
-    final Offset head = Offset(size.width / 2, r + stroke.strokeWidth / 2);
-
-    // The pin: a circle that comes to a point at the bottom.
-    final Path pin = Path()
-      ..addArc(Rect.fromCircle(center: head, radius: r), 2.6, 4.1)
-      ..moveTo(head.dx - r * 0.72, head.dy + r * 0.69)
-      ..lineTo(head.dx, size.height - stroke.strokeWidth / 2)
-      ..lineTo(head.dx + r * 0.72, head.dy + r * 0.69);
-    canvas.drawPath(pin, stroke);
-
-    // The eye inside it.
-    canvas.drawCircle(head, r * 0.3, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_PinPainter oldDelegate) => oldDelegate.color != color;
-}
-
-/// The curved white sheet that the sign-in form sits on, overlapping the
+/// The white sheet the sign-in form sits on, rounded where it meets the
 /// photograph above it.
-class SheetClipper extends CustomClipper<Path> {
-  const SheetClipper();
+class SheetShape {
+  SheetShape._();
 
-  @override
-  Path getClip(Size size) {
-    final double curve = size.height * 0.085;
-    return Path()
-      ..moveTo(0, curve)
-      ..quadraticBezierTo(size.width * 0.28, -curve * 0.55, size.width * 0.62, curve * 0.62)
-      ..quadraticBezierTo(size.width * 0.84, curve * 1.35, size.width, curve * 0.3)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-  }
+  /// The radius of the sheet's top corners. The photograph bleeds this far
+  /// behind the sheet so the corners show picture, not canvas.
+  static const double cornerRadius = 32;
 
-  @override
-  bool shouldReclip(SheetClipper oldClipper) => false;
+  static const BorderRadius border = BorderRadius.vertical(
+    top: Radius.circular(cornerRadius),
+  );
 }

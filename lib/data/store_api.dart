@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -9,7 +8,7 @@ import '../models/product.dart';
 /// A request that did not end with a usable list of products.
 ///
 /// Carries a message that is already written for the screen, so the UI never
-/// has to translate a `SocketException` into English itself.
+/// has to translate a dropped connection into English itself.
 class StoreException implements Exception {
   const StoreException(this.message);
 
@@ -41,10 +40,6 @@ class StoreApi {
       throw const StoreException(
         'The store took longer than 10 seconds to answer. '
         'Check your connection and try again.',
-      );
-    } on SocketException {
-      throw const StoreException(
-        "You're offline. Reconnect to the internet and retry.",
       );
     } on http.ClientException {
       throw const StoreException(

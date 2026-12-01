@@ -13,7 +13,6 @@ import 'screens/auth_gate.dart';
 import 'state/app_state.dart';
 import 'state/auth_controller.dart';
 import 'state/data_store.dart';
-import 'state/moments_controller.dart';
 import 'state/notes_controller.dart';
 import 'state/settings_controller.dart';
 
@@ -36,7 +35,6 @@ class LocalEyesApp extends StatefulWidget {
 class _LocalEyesAppState extends State<LocalEyesApp> {
   final LocalEyesApi _api = LocalEyesApi();
   final NotesController _notes = NotesController();
-  final MomentsController _moments = MomentsController();
 
   late final AppState _appState = AppState(
     onSavedChanged: (Set<String> tourIds, Set<String> localIds) => _api
@@ -86,7 +84,6 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
     AuthController.instance.removeListener(_onAccountChanged);
     _appState.dispose();
     _notes.dispose();
-    _moments.dispose();
     super.dispose();
   }
 
@@ -105,29 +102,26 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
           value: AuthController.instance,
           child: ChangeNotifierProvider<NotesController>.value(
             value: _notes,
-            child: ChangeNotifierProvider<MomentsController>.value(
-              value: _moments,
-              child: ChangeNotifierProvider<SettingsController>.value(
-                value: SettingsController.instance,
-                child: AppScope(
-                  notifier: _appState,
-                  child: Consumer<SettingsController>(
-                    builder:
-                        (
-                          BuildContext context,
-                          SettingsController settings,
-                          Widget? child,
-                        ) => MaterialApp(
-                          title: 'LocalEyes',
-                          debugShowCheckedModeBanner: false,
-                          // Both themes ship. The switch on the profile wins;
-                          // until it is touched the app follows the phone.
-                          theme: AppTheme.light(),
-                          darkTheme: AppTheme.dark(),
-                          themeMode: settings.themeMode,
-                          home: const AuthGate(),
-                        ),
-                  ),
+            child: ChangeNotifierProvider<SettingsController>.value(
+              value: SettingsController.instance,
+              child: AppScope(
+                notifier: _appState,
+                child: Consumer<SettingsController>(
+                  builder:
+                      (
+                        BuildContext context,
+                        SettingsController settings,
+                        Widget? child,
+                      ) => MaterialApp(
+                        title: 'LocalEyes',
+                        debugShowCheckedModeBanner: false,
+                        // Both themes ship. The switch on the profile wins;
+                        // until it is touched the app follows the phone.
+                        theme: AppTheme.light(),
+                        darkTheme: AppTheme.dark(),
+                        themeMode: settings.themeMode,
+                        home: const AuthGate(),
+                      ),
                 ),
               ),
             ),
