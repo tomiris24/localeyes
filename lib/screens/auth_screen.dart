@@ -90,12 +90,21 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _validateEmail(String? value) {
     final String email = (value ?? '').trim();
     if (email.isEmpty) return 'Please enter your email';
-    if (!email.contains('@')) return 'Email must contain @';
-    if (!email.contains('.')) {
+
+    final int at = email.indexOf('@');
+    if (at < 0) return 'Email must contain @';
+    if (at == 0) return 'Enter a valid email, for example name@narxoz.kz';
+
+    // Only the domain's dot counts. A dot in the name is ordinary —
+    // "name.surname@narxoz.kz" is a real address — so testing the first dot
+    // in the whole string rejects most university and company mailboxes.
+    final String domain = email.substring(at + 1);
+    if (!domain.contains('.')) {
       return 'Email must contain a dot, for example name@narxoz.kz';
     }
-    // The dot has to come after the @, otherwise "a.b@c" would pass.
-    if (email.indexOf('.') < email.indexOf('@')) {
+    if (domain.contains('@') ||
+        domain.startsWith('.') ||
+        domain.endsWith('.')) {
       return 'Enter a valid email, for example name@narxoz.kz';
     }
     return null;

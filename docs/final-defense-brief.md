@@ -131,10 +131,15 @@ sides and, for group trips, across the group.
 
 ### Architecture, one line per layer
 
-Flutter client (iOS, Android) → REST API on Node + Express → MongoDB.
+Flutter client (iOS, Android, web) → REST API on Node + Express → MongoDB.
 JWT sessions, bcrypt password hashes, ownership checked on every route that
 touches account data. Photographs uploaded by guides are served from our own
 host. Analytics are our own events endpoint; no third-party SDK.
+
+The web build is what makes the demo openable: the same codebase compiled for
+a browser, published on GitHub Pages, talking to the API on Render and a
+MongoDB Atlas cluster. The API only answers browsers from our own origin, and
+refuses to start without a session secret from the hosting platform.
 
 ### What works end to end today
 
@@ -231,8 +236,9 @@ can reach.
 | Evidence | Where |
 | --- | --- |
 | 20 recorded sessions, 13–16 participants, 3 guides | `docs/user-research.md` + Drive folder |
-| Working MVP, both sides of the marketplace | iOS build; `README.md` for the feature list |
-| 142 automated tests, static analysis clean | `flutter test`, `flutter analyze` |
+| **Live demo anyone can open** | <https://tomiris24.github.io/localeyes/> — the real app in a browser, against the same API and database as the phone build |
+| Working MVP, both sides of the marketplace | iOS, Android and web from one codebase; `README.md` for the feature list |
+| 148 automated tests, static analysis clean | `flutter test`, `flutter analyze` |
 | Usage funnel from the product itself | `GET /api/events/summary` |
 | Governance, IP, licences, privacy | `docs/LocalEyes-Assignment-6.pdf` |
 
@@ -261,7 +267,9 @@ can be argued with; a model without them is a slide.
 2. **Cut 3 clips of 15–30 seconds** and embed them in the deck: the clearest
    statement of the problem, a guide on lost days, and one moment where a
    tester got stuck.
-3. **A link testers can open** — an Android APK and a hosted API, so the
-   panel can use the product rather than watch a video of it.
+3. ~~A link testers can open~~ — **done**: the web build is live at
+   <https://tomiris24.github.io/localeyes/>, served by GitHub Pages against
+   the API on Render and MongoDB Atlas. The panel can use the product rather
+   than watch a video of it.
 4. **Per-task usability numbers** from the recordings.
 5. **Instructor name and submission date** on the title slide.

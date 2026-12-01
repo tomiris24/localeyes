@@ -58,9 +58,25 @@ authRouter.get('/me', requireUser, (req, res) => {
   res.json({ user: req.user.toPublic() });
 });
 
+// Only the domain's dot counts: "name.surname@narxoz.kz" is an ordinary
+// address, so looking at the first dot in the whole string would turn away
+// most university and company mailboxes.
+function isEmail(value) {
+  const address = String(value ?? '').trim();
+  const at = address.indexOf('@');
+  if (at < 1) return false;
+  const domain = address.slice(at + 1);
+  return (
+    domain.includes('.') &&
+    !domain.includes('@') &&
+    !domain.startsWith('.') &&
+    !domain.endsWith('.')
+  );
+}
+
 function validate({ name, email, password }) {
   if (!name || String(name).trim().length < 2) return 'Enter your full name';
-  if (!email || !String(email).includes('@')) return 'Enter a valid email';
+  if (!isEmail(email)) return 'Enter a valid email';
   if (!password || String(password).length < MIN_PASSWORD) {
     return `Password must be at least ${MIN_PASSWORD} characters`;
   }
