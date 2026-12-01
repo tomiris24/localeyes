@@ -7,7 +7,7 @@ Project: **LocalEyes** — a marketplace that helps travellers choose the right
 independent local guide in Almaty, and helps those guides fill the dates they
 currently lose.
 Team: Tomiris Suleimenova, Ramazan.
-Academic instructor: _[to fill]_ · Submission date: _[to fill]_
+Academic instructor: Ernazaruly Bakdaulet · Submission date: 1 December 2026
 
 Every number below is either measured in our own research, computed from our
 own product, or an assumption stated as an assumption. Section 9 lists every

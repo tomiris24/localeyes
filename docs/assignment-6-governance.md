@@ -452,7 +452,7 @@ than one that claims there are none.
 | Honest verification state and counted stats | `lib/screens/profile_screen.dart` |
 | Usage funnel for empirical proof | `server/src/routes/events.js`, `GET /api/events/summary` |
 | Automated checks | 148 tests, `flutter analyze` clean |
-| The product running, for anyone to open | The web build, published from `.github/workflows/deploy-web.yml` |
+| The product running, for anyone to open | <https://tomiris24.github.io/localeyes/> — published from `.github/workflows/deploy-web.yml` |
 | CORS allowlist, required production secret, auth rate limit | `server/src/app.js`, `server/src/index.js`, `server/src/rate_limit.js` |
 
 ---
