@@ -1,8 +1,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The store feed talks to a public REST API, so release builds need this too. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Trip moments: the camera, the photo library and the GPS. The two
+         location permissions are asked for together; Android gives coarse
+         alone if the traveller picks "approximate". -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- Android 13+; older releases read the library through READ_EXTERNAL_STORAGE. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"/>
+
+    <!-- The app still runs without a camera, so this is not a filter on the store. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
-        android:label="localeyes"
+        android:label="LocalEyes"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

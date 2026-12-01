@@ -28,6 +28,9 @@ const hangoutSchema = new Schema(
 const localPersonSchema = new Schema(
   {
     id: { type: String, required: true, unique: true },
+
+    // The account that published this profile, when it came from the app.
+    ownerId: { type: String, index: true, default: null },
     name: { type: String, required: true },
     age: Number,
     neighbourhood: { type: String, index: true },

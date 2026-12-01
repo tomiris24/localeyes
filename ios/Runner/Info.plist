@@ -6,8 +6,12 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>LocalEyes needs your photo library so you can put a picture on a tour you publish.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>LocalEyes uses the camera so you can photograph a tour you publish.</string>
 	<key>CFBundleDisplayName</key>
-	<string>Localeyes</string>
+	<string>LocalEyes</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

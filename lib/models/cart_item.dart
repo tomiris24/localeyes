@@ -1,3 +1,5 @@
+import 'package:equatable/equatable.dart';
+
 import '../state/data_store.dart';
 import 'tour.dart';
 
@@ -5,7 +7,11 @@ import 'tour.dart';
 ///
 /// Only the tour id is stored, not the whole [Tour]: the tour belongs to the
 /// catalogue, the cart only remembers what was chosen about it.
-class CartItem {
+///
+/// [Equatable] makes it a value: two lines with the same tour, date and group
+/// size are the same line, which is what lets `CartState` tell a real change
+/// from a rebuild.
+class CartItem extends Equatable {
   const CartItem({
     required this.tourId,
     required this.guests,
@@ -23,4 +29,7 @@ class CartItem {
 
   Tour get tour => DataStore.instance.tourById(tourId);
   double get total => tour.totalFor(guests);
+
+  @override
+  List<Object?> get props => <Object?>[tourId, guests, date];
 }

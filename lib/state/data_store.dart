@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import '../data/analytics.dart';
 import '../data/api_client.dart';
 import '../data/localeyes_api.dart';
 import '../models/catalog_item.dart';
 import '../models/local_person.dart';
+import '../models/meetup.dart';
 import '../models/spot.dart';
 import '../models/taxonomy.dart';
 import '../models/tour.dart';
@@ -99,6 +101,60 @@ class DataStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The tours one account has published, newest first — a guide's own list.
+  List<Tour> toursOwnedBy(String accountId) => _tours
+      .where((Tour tour) => tour.isOwnedBy(accountId))
+      .toList()
+      .reversed
+      .toList();
+
+  /// Publishes a tour and puts it at the top of the feed.
+  Future<Tour> createTour(Tour draft) async {
+    final Tour created = await _api.createTour(draft);
+    Analytics.track('tour_published', <String, String>{
+      'category': created.category,
+    });
+    _tours = <Tour>[created, ..._tours];
+    notifyListeners();
+    return created;
+  }
+
+  Future<Tour> updateTour(Tour tour) async {
+    final Tour saved = await _api.updateTour(tour);
+    _tours = <Tour>[
+      for (final Tour existing in _tours)
+        if (existing.id == saved.id) saved else existing,
+    ];
+    notifyListeners();
+    return saved;
+  }
+
+  /// A review goes onto the tour, so the feed shows the new rating without
+  /// another round trip.
+  Future<Tour> reviewTour(
+    String tourId, {
+    required int rating,
+    required String text,
+  }) async {
+    final Tour updated = await _api.addReview(
+      tourId,
+      rating: rating,
+      text: text,
+    );
+    _tours = <Tour>[
+      for (final Tour tour in _tours)
+        if (tour.id == updated.id) updated else tour,
+    ];
+    notifyListeners();
+    return updated;
+  }
+
+  Future<void> deleteTour(String id) async {
+    await _api.deleteTour(id);
+    _tours = _tours.where((Tour tour) => tour.id != id).toList();
+    notifyListeners();
+  }
+
   Tour tourById(String id) => _tours.firstWhere(
     (Tour tour) => tour.id == id,
     orElse: () => throw StateError('No tour with id $id'),
@@ -141,7 +197,20 @@ class DataStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> sendMeetupRequest({
+  /// "Become a local": the profile is created on the server and dropped into
+  /// the list the Locals tab reads, so it is there the moment the form closes.
+  Future<LocalPerson> publishLocalProfile(Map<String, Object?> profile) async {
+    final LocalPerson person = await _api.publishLocalProfile(profile);
+    Analytics.track('local_published');
+    _people = <LocalPerson>[
+      person,
+      ..._people.where((LocalPerson p) => p.id != person.id),
+    ];
+    notifyListeners();
+    return person;
+  }
+
+  Future<Meetup> sendMeetupRequest({
     required String localId,
     required String travellerName,
     required String when,

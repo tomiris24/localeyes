@@ -11,6 +11,7 @@ import '../widgets/hangout_row.dart';
 import '../widgets/section_header.dart';
 import '../widgets/spot_card.dart';
 import '../widgets/tag_chip.dart';
+import 'chat_screen.dart';
 import 'meetup_request_screen.dart';
 
 /// One local's profile.
@@ -42,6 +43,17 @@ class LocalProfileScreen extends StatelessWidget {
         titleSpacing: AppSpacing.lg,
         title: Text(person.name),
         actions: <Widget>[
+          if (person.ownerId.isNotEmpty)
+            IconButton(
+              tooltip: 'Message ${person.name.split(' ').first}',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) =>
+                      ChatScreen(peerId: person.ownerId, peerName: person.name),
+                ),
+              ),
+              icon: const Icon(Icons.forum_outlined),
+            ),
           IconButton(
             tooltip: app.isLocalSaved(person.id)
                 ? 'Remove from my people'

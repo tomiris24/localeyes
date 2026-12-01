@@ -18,6 +18,13 @@ class Account {
     required this.name,
     required this.email,
     required this.role,
+    this.interests = const <String>[],
+    this.savedTourIds = const <String>[],
+    this.savedLocalIds = const <String>[],
+    this.localId,
+    this.isVerified = false,
+    this.bio = '',
+    this.languages = const <String>[],
     this.memberSince,
   });
 
@@ -26,6 +33,13 @@ class Account {
     name: asString(json['name'], 'Traveller'),
     email: asString(json['email']),
     role: asEnum(json['role'], UserRole.values, UserRole.traveller),
+    interests: asStringList(json['interests']),
+    savedTourIds: asStringList(json['savedTourIds']),
+    savedLocalIds: asStringList(json['savedLocalIds']),
+    localId: json['localId'] is String ? json['localId'] as String : null,
+    isVerified: asBool(json['isVerified']),
+    bio: asString(json['bio']),
+    languages: asStringList(json['languages']),
     memberSince: DateTime.tryParse(asString(json['memberSince'])),
   );
 
@@ -33,7 +47,26 @@ class Account {
   final String name;
   final String email;
   final UserRole role;
+
+  /// What this traveller is into — the list a local is matched against.
+  final List<String> interests;
+
+  final List<String> savedTourIds;
+  final List<String> savedLocalIds;
+
+  /// Set once the account has published a "meet a local" profile.
+  final String? localId;
+
+  /// Whether the identity document has actually been checked. False for
+  /// everybody today: nothing in the app verifies one yet, and a badge
+  /// nobody earned is worse than no badge.
+  final bool isVerified;
+
+  final String bio;
+  final List<String> languages;
   final DateTime? memberSince;
+
+  bool get isLocal => (localId ?? '').isNotEmpty;
 
   /// Two letters for the avatar circle, e.g. "Tomiris Suleimenova" -> "TS".
   String get initials {

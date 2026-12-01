@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import 'tour_photo.dart';
 import '../models/tour.dart';
 import 'bookmark_badge.dart';
 import 'tag_chip.dart';
@@ -39,7 +40,7 @@ class CoverHeader extends StatelessWidget {
           fit: StackFit.expand,
           children: <Widget>[
             // 1. The cover photo itself.
-            Image.asset(tour.image, fit: BoxFit.cover),
+            TourPhoto(image: tour.image),
 
             // 2. Dark gradient at the top so the white buttons stay readable.
             const DecoratedBox(

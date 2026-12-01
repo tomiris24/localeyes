@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
+import '../data/analytics.dart';
 import '../state/data_store.dart';
 import 'home_shell.dart';
 
@@ -27,7 +28,10 @@ class _StartupGateState extends State<StartupGate> {
     // the tree is still building is an error.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final DataStore store = context.read<DataStore>();
-      if (store.status == DataStatus.idle) store.load();
+      if (store.status == DataStatus.idle) {
+        store.load();
+        Analytics.track('app_opened');
+      }
     });
   }
 

@@ -1,12 +1,14 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:localeyes/bloc/cart/cart_bloc.dart';
 import 'package:localeyes/main.dart';
 import 'package:localeyes/models/cart_item.dart';
 import 'package:localeyes/models/tour.dart';
 import 'package:localeyes/screens/cart_screen.dart';
-import 'package:localeyes/state/cart_provider.dart';
 import 'package:localeyes/widgets/cart_badge_button.dart';
 import 'package:localeyes/widgets/cart_toggle_button.dart';
 
@@ -122,95 +124,126 @@ void main() {
     await SeedData.installApp();
   });
 
-  group('CartProvider', () {
-    test('toggle puts a tour in and takes it back out', () {
-      final CartProvider cart = CartProvider();
+  group('CartBloc', () {
+    // A bloc is not a setter: an event is queued and handled on the next turn
+    // of the loop, so a test gives it that turn before reading the state.
+    Future<void> settle() => Future<void>.delayed(Duration.zero);
 
-      expect(cart.toggle(tours[0]), isTrue);
-      expect(cart.count, 1);
-      expect(cart.contains(tours[0].id), isTrue);
+    test('an add event puts a tour in, a remove event takes it back out', () async {
+      final CartBloc cart = CartBloc();
 
-      expect(cart.toggle(tours[0]), isFalse);
-      expect(cart.count, 0);
-      expect(cart.contains(tours[0].id), isFalse);
+      cart.add(AddTourEvent.quick(tours[0]));
+      await settle();
+      expect(cart.state.count, 1);
+      expect(cart.state.contains(tours[0].id), isTrue);
+
+      cart.add(RemoveTourEvent(tours[0].id));
+      await settle();
+      expect(cart.state.count, 0);
+      expect(cart.state.contains(tours[0].id), isFalse);
     });
 
-    test('a quick add takes one traveller and the first free date', () {
-      final CartProvider cart = CartProvider();
-      cart.toggle(tours[0]);
+    test('a quick add takes one traveller and the first free date', () async {
+      final CartBloc cart = CartBloc();
+      cart.add(AddTourEvent.quick(tours[0]));
+      await settle();
 
-      final CartItem item = cart.items.single;
+      final CartItem item = cart.state.items.single;
       expect(item.guests, 1);
       expect(item.date, tours[0].availableDates.first);
       expect(item.total, tours[0].pricePerPerson);
     });
 
-    test('adding the same tour again replaces the options, not the row', () {
-      final CartProvider cart = CartProvider();
-      cart.toggle(tours[0]);
+    test('adding the same tour again replaces the options, not the row', () async {
+      final CartBloc cart = CartBloc();
+      cart.add(AddTourEvent.quick(tours[0]));
       cart.add(
-        CartItem(
-          tourId: tours[0].id,
-          guests: 3,
-          date: tours[0].availableDates.last,
+        AddTourEvent(
+          CartItem(
+            tourId: tours[0].id,
+            guests: 3,
+            date: tours[0].availableDates.last,
+          ),
         ),
       );
+      await settle();
 
-      expect(cart.count, 1, reason: 'still one row for that tour');
-      expect(cart.items.single.guests, 3);
-      expect(cart.total, tours[0].pricePerPerson * 3);
+      expect(cart.state.count, 1, reason: 'still one row for that tour');
+      expect(cart.state.items.single.guests, 3);
+      expect(cart.state.totalPrice, tours[0].pricePerPerson * 3);
     });
 
-    test('total adds the lines up, travellers included', () {
-      final CartProvider cart = CartProvider();
-      cart.add(CartItem(tourId: tours[0].id, guests: 2, date: 'Fri, 12 Jul'));
-      cart.add(CartItem(tourId: tours[1].id, guests: 1, date: 'Sat, 13 Jul'));
+    test('the total adds the lines up, travellers included', () async {
+      final CartBloc cart = CartBloc();
+      cart.add(
+        AddTourEvent(
+          CartItem(tourId: tours[0].id, guests: 2, date: 'Fri, 12 Jul'),
+        ),
+      );
+      cart.add(
+        AddTourEvent(
+          CartItem(tourId: tours[1].id, guests: 1, date: 'Sat, 13 Jul'),
+        ),
+      );
+      await settle();
 
-      expect(cart.total, tours[0].pricePerPerson * 2 + tours[1].pricePerPerson);
-      expect(cart.totalLabel, '\$${cart.total.toStringAsFixed(0)}');
-    });
-
-    test('remove takes out one tour, clear takes out all of them', () {
-      final CartProvider cart = CartProvider();
-      cart.toggle(tours[0]);
-      cart.toggle(tours[1]);
-
-      cart.remove(tours[0].id);
-      expect(cart.count, 1);
-      expect(cart.contains(tours[1].id), isTrue);
-
-      cart.clear();
-      expect(cart.isEmpty, isTrue);
-      expect(cart.total, 0);
-    });
-
-    test('every change notifies the listeners once', () {
-      final CartProvider cart = CartProvider();
-      int notifications = 0;
-      cart.addListener(() => notifications++);
-
-      cart.toggle(tours[0]); // 1
-      cart.toggle(tours[1]); // 2
-      cart.remove(tours[1].id); // 3
-      cart.remove('nothing-with-this-id'); // not in the cart — no notification
-      cart.clear(); // 4
-      cart.clear(); // already empty — no notification
-
-      expect(notifications, 4);
-    });
-
-    test('the items list cannot be modified from the outside', () {
-      final CartProvider cart = CartProvider();
-      cart.toggle(tours[0]);
+      final CartState state = cart.state;
       expect(
-        () => cart.items.add(CartItem.quick(tours[1])),
-        throwsUnsupportedError,
+        state.totalPrice,
+        tours[0].pricePerPerson * 2 + tours[1].pricePerPerson,
+      );
+      expect(state.totalLabel, '\$${state.totalPrice.toStringAsFixed(0)}');
+    });
+
+    test('clear takes out everything that was added', () async {
+      final CartBloc cart = CartBloc();
+      cart.add(AddTourEvent.quick(tours[0]));
+      cart.add(AddTourEvent.quick(tours[1]));
+
+      cart.add(RemoveTourEvent(tours[0].id));
+      await settle();
+      expect(cart.state.count, 1);
+      expect(cart.state.contains(tours[1].id), isTrue);
+
+      cart.add(const ClearCartEvent());
+      await settle();
+      expect(cart.state.isEmpty, isTrue);
+      expect(cart.state.totalPrice, 0);
+    });
+
+    test('an event that changes nothing emits no new state', () async {
+      final CartBloc cart = CartBloc();
+      final List<CartState> emitted = <CartState>[];
+      final StreamSubscription<CartState> sub = cart.stream.listen(emitted.add);
+
+      cart.add(AddTourEvent.quick(tours[0])); // 1
+      cart.add(AddTourEvent.quick(tours[1])); // 2
+      cart.add(RemoveTourEvent(tours[1].id)); // 3
+      cart.add(const RemoveTourEvent('nothing-with-this-id')); // not in it
+      cart.add(const ClearCartEvent()); // 4
+      cart.add(const ClearCartEvent()); // already empty
+
+      await settle();
+      await sub.cancel();
+
+      expect(emitted.length, 4);
+    });
+
+    test('two states that say the same thing are equal', () {
+      // What Equatable is for: a rebuild that changed nothing is not a change.
+      expect(
+        CartState(items: <CartItem>[CartItem.quick(tours[0])]),
+        CartState(items: <CartItem>[CartItem.quick(tours[0])]),
+      );
+      expect(
+        CartState(items: <CartItem>[CartItem.quick(tours[0])]),
+        isNot(CartState(items: <CartItem>[CartItem.quick(tours[1])])),
       );
     });
   });
 
   group('Screen 1 — the feed with the live badge', () {
-    testWidgets('the provider sits above MaterialApp', (
+    testWidgets('the bloc sits above MaterialApp', (
       WidgetTester tester,
     ) async {
       await _setSize(tester, const Size(390, 844));
@@ -219,7 +252,7 @@ void main() {
       expect(
         find.ancestor(
           of: find.byType(MaterialApp),
-          matching: find.byType(ChangeNotifierProvider<CartProvider>),
+          matching: find.byType(BlocProvider<CartBloc>),
         ),
         findsOneWidget,
       );
@@ -231,6 +264,7 @@ void main() {
       await _setSize(tester, const Size(390, 844));
       await _pumpApp(tester);
 
+      await _scrollUntilFound(tester, find.byType(CartToggleButton), -400);
       expect(find.byType(CartToggleButton), findsWidgets);
       expect(
         await _badgeText(tester),
@@ -251,7 +285,13 @@ void main() {
       await _addFirstAvailable(tester);
       expect(await _badgeText(tester), '2');
 
-      // The card that was added now offers to take the tour back out.
+      // The card that was added now offers to take the tour back out. Reading
+      // the badge scrolled the header back in, so the cards are below again.
+      await _scrollUntilFound(
+        tester,
+        find.widgetWithText(OutlinedButton, 'In cart'),
+        -400,
+      );
       expect(find.widgetWithText(OutlinedButton, 'In cart'), findsWidgets);
     });
 
@@ -264,6 +304,11 @@ void main() {
       await _addFirstAvailable(tester);
       expect(await _badgeText(tester), '1');
 
+      await _scrollUntilFound(
+        tester,
+        find.widgetWithText(OutlinedButton, 'In cart'),
+        -400,
+      );
       await _tapVisible(
         tester,
         find.widgetWithText(OutlinedButton, 'In cart').first,
@@ -323,9 +368,14 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // _badgeText scrolls back to the header, so the first card is on screen:
-      // the tour that was deleted offers "Add to cart" again.
       expect(await _badgeText(tester), '1');
+
+      // The tour that was deleted offers "Add to cart" again, down in the feed.
+      await _scrollUntilFound(
+        tester,
+        find.widgetWithText(ElevatedButton, 'Add to cart'),
+        -400,
+      );
       expect(find.widgetWithText(ElevatedButton, 'Add to cart'), findsWidgets);
 
       // And the one that stayed in the cart is still marked, further down.
@@ -344,6 +394,7 @@ void main() {
       await _pumpApp(tester);
 
       // Open the first tour and add it from the booking bar.
+      await _scrollUntilFound(tester, find.text(tours.first.title), -400);
       await _tapVisible(tester, find.text(tours.first.title));
       expect(find.text('Add to cart'), findsOneWidget);
 
@@ -358,6 +409,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(await _badgeText(tester), '1');
+      await _scrollUntilFound(
+        tester,
+        find.widgetWithText(OutlinedButton, 'In cart'),
+        -400,
+      );
       expect(find.widgetWithText(OutlinedButton, 'In cart'), findsOneWidget);
     });
 

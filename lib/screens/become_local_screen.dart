@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import '../data/api_client.dart';
+import '../state/auth_controller.dart';
 import '../models/local_person.dart';
 import '../state/data_store.dart';
 import '../widgets/hangout_row.dart';
@@ -51,6 +53,7 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
 
   String _area = DataStore.instance.areas[1];
   Availability _availability = Availability.weekend;
+  bool _publishing = false;
   MeetupCost _cost = MeetupCost.free;
   bool _acceptedRules = false;
 
@@ -115,7 +118,7 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
 
   // ----------------------------------------------------------------- submit
 
-  void _publish() {
+  Future<void> _publish() async {
     final bool formOk = _formKey.currentState!.validate();
     final bool interestsOk = _interests.isNotEmpty;
     final bool hangoutsOk = _hangouts.isNotEmpty;
@@ -130,27 +133,63 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
 
     if (!formOk || !interestsOk || !hangoutsOk || !rulesOk) return;
 
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
-        title: const Text('You are on the map'),
-        content: Text(
-          '${_nameController.text.trim()}, your profile is live. Travellers '
-          'who are into ${_interests.take(2).join(' and ').toLowerCase()} will '
-          'see you first.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).pop();
-            },
-            child: const Text('Done'),
-          ),
+    final NavigatorState navigator = Navigator.of(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+
+    setState(() => _publishing = true);
+    try {
+      // The profile becomes a record on the server and the Locals tab lists
+      // it from there — nothing about it lives only on this phone.
+      await DataStore.instance.publishLocalProfile(<String, Object?>{
+        'name': _nameController.text.trim(),
+        'age': int.tryParse(_ageController.text.trim()) ?? 0,
+        'neighbourhood': _area,
+        'oneLiner': _oneLinerController.text.trim(),
+        'bio': _oneLinerController.text.trim(),
+        'languages': <Map<String, Object?>>[
+          for (final MapEntry<String, String> entry in _languages.entries)
+            <String, Object?>{'language': entry.key, 'level': entry.value},
         ],
-      ),
-    );
+        'interests': _interests.toList(),
+        'hangouts': <Map<String, Object?>>[
+          for (final HangoutKind kind in _hangouts)
+            <String, Object?>{'kind': kind.name, 'note': ''},
+        ],
+        'availability': _availability.name,
+        'usualTimes': _timesController.text.trim(),
+        'cost': _cost.name,
+        'hourlyRate': double.tryParse(_rateController.text.trim()) ?? 0,
+      });
+
+      // The account now has a local profile, so the profile screen shows the
+      // requests that come in for it.
+      await AuthController.instance.refresh();
+
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+          title: const Text('You are on the map'),
+          content: Text(
+            '${_nameController.text.trim()}, your profile is live. Travellers '
+            'who are into ${_interests.take(2).join(' and ').toLowerCase()} '
+            'will see you first.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
+      navigator.pop();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _publishing = false);
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   // ------------------------------------------------------------------ build
@@ -483,9 +522,11 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
                 const SizedBox(height: AppSpacing.lg),
 
                 ElevatedButton.icon(
-                  onPressed: _publish,
+                  onPressed: _publishing ? null : _publish,
                   icon: const Icon(Icons.waving_hand_rounded, size: 19),
-                  label: const Text('Put me on the map'),
+                  label: Text(
+                    _publishing ? 'Publishing…' : 'Put me on the map',
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(

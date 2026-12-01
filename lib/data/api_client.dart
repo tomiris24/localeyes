@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 /// A request that did not come back with usable data.
 ///
 /// Carries a message already written for the screen, so no widget has to turn
-/// a `SocketException` into English itself.
+/// a dropped connection into English itself.
 class ApiException implements Exception {
   const ApiException(this.message, {this.code});
 
@@ -86,6 +85,28 @@ class ApiClient {
     return response;
   }
 
+  Future<Map<String, dynamic>> put(
+    String path, {
+    Map<String, Object?> body = const <String, Object?>{},
+  }) async {
+    final Object? response = await _send('PUT', path, body: body);
+    if (response is! Map<String, dynamic>) {
+      throw const ApiException('The server sent something unexpected.');
+    }
+    return response;
+  }
+
+  Future<Map<String, dynamic>> patch(
+    String path, {
+    Map<String, Object?> body = const <String, Object?>{},
+  }) async {
+    final Object? response = await _send('PATCH', path, body: body);
+    if (response is! Map<String, dynamic>) {
+      throw const ApiException('The server sent something unexpected.');
+    }
+    return response;
+  }
+
   Future<List<Map<String, dynamic>>> postList(
     String path, {
     Map<String, Object?> body = const <String, Object?>{},
@@ -98,6 +119,22 @@ class ApiClient {
   }
 
   Future<void> delete(String path) => _send('DELETE', path);
+
+  /// A DELETE that answers with the record it changed, the way cancelling a
+  /// booking returns it with its new status.
+  Future<Map<String, dynamic>> deleteObject(String path) async {
+    final Object? response = await _send('DELETE', path);
+    if (response is! Map<String, dynamic>) {
+      throw const ApiException('The server sent something unexpected.');
+    }
+    return response;
+  }
+
+  /// Where this API lives, without the `/api` suffix — what a stored upload
+  /// path has to be resolved against.
+  String get host => baseUrl.endsWith('/api')
+      ? baseUrl.substring(0, baseUrl.length - 4)
+      : baseUrl;
 
   Future<Object?> _send(
     String method,
@@ -128,14 +165,11 @@ class ApiClient {
         'The server took longer than 10 seconds to answer. '
         'Check that it is running and try again.',
       );
-    } on SocketException {
-      throw const ApiException(
-        'Cannot reach the LocalEyes server. Start it with '
-        '`npm start` in server/, then retry.',
-      );
     } on http.ClientException {
+      // On web and on a phone alike, a refused, dropped or blocked connection
+      // arrives here — `dart:io` sockets are not available in a browser.
       throw const ApiException(
-        'The connection dropped before the answer arrived. Try again.',
+        'Cannot reach the LocalEyes server. Check your connection and retry.',
       );
     }
 

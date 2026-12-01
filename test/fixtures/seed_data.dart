@@ -13,6 +13,7 @@ import 'package:localeyes/data/localeyes_api.dart';
 import 'package:localeyes/state/auth_controller.dart';
 import 'package:localeyes/state/settings_controller.dart';
 import 'package:localeyes/state/data_store.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_server.dart';
@@ -60,29 +61,33 @@ class SeedData {
   /// same JSON the server sends.
   static Future<DataStore> installApp({
     Map<String, Object> storage = const <String, Object>{},
+    String accountName = 'Tomiris Suleimenova',
+    String role = 'traveller',
   }) async {
     // The phone's storage, as `main()` opens it before the first frame.
     SharedPreferences.setMockInitialValues(storage);
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
     LocalStore.reset();
     await LocalStore.init();
     SettingsController.instance = SettingsController();
 
     final FakeServer server = FakeServer();
+    // One client for both, exactly as the app runs: the token the session
+    // sets is then on every request the data layer makes too.
+    final ApiClient client = ApiClient(client: server.client());
+    ApiClient.shared = client;
 
-    final DataStore store = DataStore(
-      api: LocalEyesApi(client: ApiClient(client: server.client())),
-    );
+    final DataStore store = DataStore(api: LocalEyesApi(client: client));
     await store.load();
     DataStore.instance = store;
 
     server.addAccount(
-      name: 'Tomiris Suleimenova',
+      name: accountName,
       email: 'tomiris@narxoz.kz',
       password: 'secret123',
+      role: role,
     );
-    final AuthController auth = AuthController(
-      api: AuthApi(client: ApiClient(client: server.client())),
-    );
+    final AuthController auth = AuthController(api: AuthApi(client: client));
     await auth.signIn(email: 'tomiris@narxoz.kz', password: 'secret123');
     AuthController.instance = auth;
 

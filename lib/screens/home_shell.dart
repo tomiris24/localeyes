@@ -8,8 +8,11 @@ import 'discovery_screen.dart';
 import 'locals_screen.dart';
 import 'map_screen.dart';
 import 'profile_screen.dart';
+import '../models/account.dart';
+import '../state/auth_controller.dart';
 import 'spots_screen.dart';
 import 'store_screen.dart';
+import 'tour_editor_screen.dart';
 import 'trip_notes_screen.dart';
 
 /// Root screen of the app: four tabs around the centre action, in
@@ -40,6 +43,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   static const int _exploreTab = 0;
+  static const int _localsTab = 3;
 
   int _index = _exploreTab;
 
@@ -57,6 +61,13 @@ class _HomeShellState extends State<HomeShell> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (AuthController.instance.account?.role == UserRole.guide)
+              _CreateAction(
+                icon: Icons.add_location_alt_rounded,
+                title: 'New tour',
+                subtitle: 'Publish a tour travellers can book',
+                onTap: () => _push(sheetContext, const TourEditorScreen()),
+              ),
             _CreateAction(
               icon: Icons.waving_hand_rounded,
               title: 'Become a local',
@@ -104,6 +115,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return HomeTabs(
       openExplore: () => _selectTab(_exploreTab),
+      openLocals: () => _selectTab(_localsTab),
       child: Scaffold(
         // IndexedStack builds all four tabs once and only shows the selected
         // one, which is what keeps their state alive between tab switches.
@@ -154,9 +166,15 @@ class _HomeShellState extends State<HomeShell> {
 /// route, and its empty state offers to go browsing — which means the feed,
 /// not the profile underneath it.
 class HomeTabs extends InheritedWidget {
-  const HomeTabs({super.key, required this.openExplore, required super.child});
+  const HomeTabs({
+    super.key,
+    required this.openExplore,
+    required this.openLocals,
+    required super.child,
+  });
 
   final VoidCallback openExplore;
+  final VoidCallback openLocals;
 
   /// Null outside a [HomeShell] — a screen opened on its own, as the tests
   /// and the detail routes sometimes do, simply has no tab to go back to.
@@ -165,7 +183,8 @@ class HomeTabs extends InheritedWidget {
 
   @override
   bool updateShouldNotify(HomeTabs oldWidget) =>
-      openExplore != oldWidget.openExplore;
+      openExplore != oldWidget.openExplore ||
+      openLocals != oldWidget.openLocals;
 }
 
 /// One row of the sheet behind the centre button.

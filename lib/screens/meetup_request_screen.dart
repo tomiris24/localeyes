@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import '../data/analytics.dart';
 import '../data/api_client.dart';
 import '../models/local_person.dart';
 import '../state/app_state.dart';
+import '../models/meetup.dart';
 import '../state/auth_controller.dart';
 import '../state/data_store.dart';
 import '../widgets/hangout_row.dart';
@@ -46,6 +48,7 @@ class _MeetupRequestScreenState extends State<MeetupRequestScreen> {
   bool _tellAFriend = true;
 
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
+  bool _sending = false;
 
   @override
   void dispose() {
@@ -64,51 +67,46 @@ class _MeetupRequestScreenState extends State<MeetupRequestScreen> {
     return null;
   }
 
-  void _send() {
+  Future<void> _send() async {
     if (!_formKey.currentState!.validate()) {
       setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
       return;
     }
 
+    final AppState app = AppScope.of(context);
+    final NavigatorState navigator = Navigator.of(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final String message = _messageController.text.trim();
 
-    AppScope.of(context).sendMeetupRequest(
-      MeetupRequest(
+    setState(() => _sending = true);
+    try {
+      // The request is a record on the server: the local answers it from
+      // their own profile, and the traveller sees the answer come back.
+      final Meetup sent = await DataStore.instance.sendMeetupRequest(
         localId: widget.person.id,
-        day: _day,
-        timeOfDay: _time,
-        kind: _kind,
-        place: _place,
+        travellerName: AuthController.instance.account?.name ?? 'A traveller',
+        when: '$_day, ${_time.toLowerCase()}',
+        meetingPlace: _place,
         message: message,
-      ),
-    );
-
-    // The request is stored server-side as well; the local answers it there in
-    // a later milestone. The screen does not wait for it — the traveller gets
-    // their confirmation either way, and a failure shows up as a SnackBar.
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    DataStore.instance
-        .sendMeetupRequest(
-          localId: widget.person.id,
-          travellerName: AuthController.instance.account?.name ?? 'A traveller',
-          when: '$_day, ${_time.toLowerCase()}',
-          meetingPlace: _place,
-          message: message,
-        )
-        .onError<ApiException>((ApiException error, StackTrace _) {
-          messenger.showSnackBar(SnackBar(content: Text(error.message)));
-        });
-
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Sent to ${widget.person.name}. They ${widget.person.responseTime}.',
-          ),
-        ),
       );
+      Analytics.track('meetup_requested');
+      app.addMeetup(sent);
+      navigator.pop();
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Sent to ${widget.person.name}. '
+              'They ${widget.person.responseTime}.',
+            ),
+          ),
+        );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   @override
@@ -264,9 +262,9 @@ class _MeetupRequestScreenState extends State<MeetupRequestScreen> {
                 const SizedBox(height: AppSpacing.lg),
 
                 ElevatedButton.icon(
-                  onPressed: _send,
+                  onPressed: _sending ? null : _send,
                   icon: const Icon(Icons.send_rounded, size: 19),
-                  label: const Text('Send the request'),
+                  label: Text(_sending ? 'Sending…' : 'Send the request'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(

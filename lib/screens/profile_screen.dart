@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
+import '../data/api_client.dart';
+import '../data/localeyes_api.dart';
+import '../models/booking.dart';
 import '../models/account.dart';
+import '../models/guide.dart';
+import '../models/tour.dart';
 import '../state/app_state.dart';
 import '../state/auth_controller.dart';
+import '../state/data_store.dart';
 import '../state/notes_controller.dart';
 import '../state/settings_controller.dart';
 import '../widgets/avatar_circle.dart';
@@ -12,6 +18,12 @@ import '../widgets/photo_header.dart';
 import '../widgets/section_header.dart';
 import '../widgets/tag_chip.dart';
 import 'become_local_screen.dart';
+import 'bookings_screen.dart';
+import 'chat_screen.dart';
+import 'guide_profile_screen.dart';
+import 'meetups_screen.dart';
+import 'policy_screen.dart';
+import 'my_tours_screen.dart';
 import 'saved_screen.dart';
 import 'trip_notes_screen.dart';
 
@@ -19,6 +31,32 @@ import 'trip_notes_screen.dart';
 /// two-sided trust system work for guides as well.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  /// The tours this account published.
+  static List<Tour> _myTours(Account? account) {
+    if (account == null) return const <Tour>[];
+    return DataStore.instance.toursOwnedBy(account.id);
+  }
+
+  /// The guide record behind this account, or an empty one built from the
+  /// account itself, so a guide who has published nothing yet still sees
+  /// their own page.
+  static Guide _guideFor(Account account) {
+    final List<Tour> tours = _myTours(account);
+    if (tours.isNotEmpty) return tours.first.guide;
+
+    return Guide(
+      id: account.id,
+      name: account.name,
+      yearsOfExperience: 0,
+      languages: const <String>[],
+      rating: 0,
+      tourCount: 0,
+      responseTime: '',
+      bio: '',
+      isVerified: false,
+    );
+  }
 
   /// Two letters for the avatar, from whatever the traveller called
   /// themselves on this phone.
@@ -29,14 +67,102 @@ class ProfileScreen extends StatelessWidget {
     return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
   }
 
-  static const List<String> _interests = <String>[
-    'Mountains',
-    'Food',
-    'Photography',
-    'Slow pace',
-    'Small groups',
-    'EN / RU',
-  ];
+  /// Deleting an account cannot be undone, so it is spelled out before it
+  /// happens rather than hidden behind a toast afterwards.
+  static Future<void> _confirmDelete(
+    BuildContext context,
+    AuthController auth,
+  ) async {
+    final bool? yes = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'Your profile, bookmarks, bookings, messages and anything you '
+          'published are removed from the server immediately. This cannot be '
+          'undone.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep my account'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete everything'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !context.mounted) return;
+
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      await auth.deleteAccount();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Your account and its data are gone.')),
+      );
+    } on ApiException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  /// Picks what the traveller is into, from the one list a local's interests
+  /// are also chosen from — otherwise the two could never be matched.
+  static Future<void> _editInterests(BuildContext context, AppState app) {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext sheetContext) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        builder: (BuildContext context, ScrollController controller) =>
+            ListenableBuilder(
+              listenable: app,
+              builder: (BuildContext context, Widget? child) => ListView(
+                controller: controller,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                ),
+                children: <Widget>[
+                  const SectionHeader(
+                    title: 'What are you into?',
+                    subtitle: 'Locals are matched against this',
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: <Widget>[
+                      for (final String interest
+                          in DataStore.instance.interests)
+                        FilterChip(
+                          label: Text(interest),
+                          showCheckmark: false,
+                          selected: app.myInterests.contains(interest),
+                          onSelected: (_) => app.toggleInterest(interest),
+                          backgroundColor: context.palette.surfaceHigh,
+                          selectedColor: context.palette.brandDeep,
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: app.myInterests.contains(interest)
+                                ? Colors.white
+                                : context.palette.ink,
+                          ),
+                          side: BorderSide(color: context.palette.line),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +171,7 @@ class ProfileScreen extends StatelessWidget {
     final SettingsController settings = context.watch<SettingsController>();
     final NotesController notes = context.watch<NotesController>();
     final Account? account = auth.account;
+    final bool isGuide = account?.role == UserRole.guide;
     final TextTheme text = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -74,7 +201,7 @@ class ProfileScreen extends StatelessWidget {
                         AvatarCircle(
                           initials: _initials(settings.displayName),
                           size: 60,
-                          isVerified: true,
+                          isVerified: account?.isVerified ?? false,
                         ),
                         const SizedBox(width: AppSpacing.lg),
                         Expanded(
@@ -108,10 +235,16 @@ class ProfileScreen extends StatelessWidget {
                                       icon: Icons.badge_outlined,
                                       dense: true,
                                     ),
-                                  const TagChip(
-                                    label: 'ID verified',
-                                    icon: Icons.verified_user_outlined,
-                                    tone: ChipTone.success,
+                                  TagChip(
+                                    label: (account?.isVerified ?? false)
+                                        ? 'ID verified'
+                                        : 'ID not verified',
+                                    icon: (account?.isVerified ?? false)
+                                        ? Icons.verified_user_outlined
+                                        : Icons.gpp_maybe_outlined,
+                                    tone: (account?.isVerified ?? false)
+                                        ? ChipTone.success
+                                        : ChipTone.outline,
                                     dense: true,
                                   ),
                                 ],
@@ -124,15 +257,11 @@ class ProfileScreen extends StatelessWidget {
                     const SizedBox(height: AppSpacing.lg),
                     const Divider(),
                     const SizedBox(height: AppSpacing.md),
-                    Row(
-                      children: <Widget>[
-                        _Stat(value: '6', label: 'Trips'),
-                        _Stat(
-                          value: '${app.savedTours.length}',
-                          label: 'Saved',
-                        ),
-                        const _Stat(value: '4.9', label: 'As a guest'),
-                      ],
+                    _AccountStats(
+                      isGuide: isGuide,
+                      saved: app.savedTours.length,
+                      meetups: app.meetups.length,
+                      tours: _myTours(account).length,
                     ),
                   ],
                 ),
@@ -152,6 +281,100 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (isGuide && account != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.sm),
+                _MenuTile(
+                  icon: Icons.edit_calendar_rounded,
+                  title: 'My tours',
+                  subtitle: _myTours(account).isEmpty
+                      ? 'Publish your first tour'
+                      : 'Publish, edit or take one down',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) => const MyToursScreen(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _MenuTile(
+                  icon: Icons.hiking_rounded,
+                  title: 'My public profile',
+                  subtitle: _myTours(account).isEmpty
+                      ? 'How travellers see you'
+                      : '${_myTours(account).length} tours published',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) => GuideProfileScreen(
+                        guide: _guideFor(account),
+                        isMe: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              _MenuTile(
+                icon: Icons.event_available_outlined,
+                title: 'My bookings',
+                subtitle: 'What you asked to join, and the answers',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) => const BookingsScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _MenuTile(
+                icon: Icons.forum_outlined,
+                title: 'Messages',
+                subtitle: 'Conversations with guides and locals',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) => const ChatsScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _MenuTile(
+                icon: Icons.handshake_outlined,
+                title: 'My meetups',
+                subtitle: app.meetups.isEmpty
+                    ? 'Nobody asked to meet yet'
+                    : '${app.meetups.length} sent',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) => const MeetupsScreen(),
+                  ),
+                ),
+              ),
+              if (isGuide) ...<Widget>[
+                const SizedBox(height: AppSpacing.sm),
+                _MenuTile(
+                  icon: Icons.inbox_outlined,
+                  title: 'Booking requests',
+                  subtitle: 'Travellers asking to join your tours',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) =>
+                          const BookingsScreen(incoming: true),
+                    ),
+                  ),
+                ),
+              ],
+              if (account?.isLocal ?? false) ...<Widget>[
+                const SizedBox(height: AppSpacing.sm),
+                _MenuTile(
+                  icon: Icons.mark_email_unread_outlined,
+                  title: 'Requests to meet',
+                  subtitle: 'Travellers who want to meet you',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) =>
+                          const MeetupsScreen(incoming: true),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               _MenuTile(
                 icon: Icons.checklist_rounded,
@@ -175,19 +398,30 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               const _DisplayNameCard(),
               const SizedBox(height: AppSpacing.lg),
-              const SectionHeader(
-                title: 'What I like',
-                subtitle: 'Guides see this before they accept a booking',
+              SectionHeader(
+                title: isGuide ? 'What I show people' : 'What I like',
+                subtitle: isGuide
+                    ? 'Travellers see this before they book'
+                    : 'Guides see this before they accept a booking',
+                actionLabel: 'Edit',
+                onAction: () => _editInterests(context, app),
               ),
               const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: <Widget>[
-                  for (final String interest in _interests)
-                    TagChip(label: interest),
-                ],
-              ),
+              if (app.myInterests.isEmpty)
+                Text(
+                  'Nothing picked yet — Edit says what you are into, and the '
+                  'locals you see are matched on it.',
+                  style: text.bodyMedium,
+                )
+              else
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: <Widget>[
+                    for (final String interest in app.myInterests)
+                      TagChip(label: interest),
+                  ],
+                ),
               const SizedBox(height: AppSpacing.xl),
               const SectionHeader(title: 'Safety'),
               const SizedBox(height: AppSpacing.md),
@@ -205,6 +439,29 @@ class ProfileScreen extends StatelessWidget {
                 icon: Icons.support_agent_rounded,
                 title: 'Safety manager',
                 subtitle: 'Available 24/7 during a tour',
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(
+                title: 'Privacy and data',
+                subtitle: 'What we keep, and how to get rid of it',
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _MenuTile(
+                icon: Icons.policy_outlined,
+                title: 'Privacy policy',
+                subtitle: 'What is stored, where, and who can see it',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) => const PolicyScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _MenuTile(
+                icon: Icons.delete_forever_outlined,
+                title: 'Delete my account',
+                subtitle: 'Removes everything, immediately and for good',
+                onTap: () => _confirmDelete(context, auth),
               ),
               const SizedBox(height: AppSpacing.lg),
               const SectionHeader(title: 'Account'),
@@ -492,6 +749,69 @@ class _DisplayNameCardState extends State<_DisplayNameCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The three numbers at the top of the profile.
+///
+/// Every one of them is counted from a record: bookings and requests come
+/// from the server, saved tours from the account. Nothing here is a
+/// placeholder — a number nobody earned is the kind of thing a traveller
+/// decides to trust the app on.
+class _AccountStats extends StatefulWidget {
+  const _AccountStats({
+    required this.isGuide,
+    required this.saved,
+    required this.meetups,
+    required this.tours,
+  });
+
+  final bool isGuide;
+  final int saved;
+  final int meetups;
+  final int tours;
+
+  @override
+  State<_AccountStats> createState() => _AccountStatsState();
+}
+
+class _AccountStatsState extends State<_AccountStats> {
+  int? _bookings;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final List<Booking> bookings = widget.isGuide
+          ? await LocalEyesApi().fetchIncomingBookings()
+          : await LocalEyesApi().fetchMyBookings();
+      if (!mounted) return;
+      setState(() => _bookings = bookings.length);
+    } on ApiException {
+      // The profile is readable without the number; a dash says it is not in.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String bookings = _bookings?.toString() ?? '—';
+
+    return Row(
+      children: <Widget>[
+        if (widget.isGuide) ...<Widget>[
+          _Stat(value: '${widget.tours}', label: 'Tours'),
+          _Stat(value: bookings, label: 'Requests'),
+        ] else ...<Widget>[
+          _Stat(value: bookings, label: 'Bookings'),
+          _Stat(value: '${widget.meetups}', label: 'Meetups'),
+        ],
+        _Stat(value: '${widget.saved}', label: 'Saved'),
+      ],
     );
   }
 }

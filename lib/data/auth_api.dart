@@ -29,6 +29,9 @@ class AuthApi {
         'email': email,
         'password': password,
         'role': role.name,
+        // The ticked box, recorded with a timestamp on the server: this is
+        // the record of informed consent the law asks for.
+        'acceptedTerms': true,
       },
     ),
   );
