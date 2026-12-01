@@ -10,6 +10,20 @@ extension UserRoleLabel on UserRole {
   };
 }
 
+/// What a guide pays for. Listed is the free tier; the paid ones buy the
+/// take rate down, which is why only the server may set them.
+enum AccountPlan { free, pro, studio }
+
+extension AccountPlanLabel on AccountPlan {
+  String get label => switch (this) {
+    AccountPlan.free => 'Listed',
+    AccountPlan.pro => 'Pro',
+    AccountPlan.studio => 'Studio',
+  };
+
+  bool get isPaid => this != AccountPlan.free;
+}
+
 /// The signed-in person, as the server describes them. Never holds a
 /// password: the app only ever sees the token it got back.
 class Account {
@@ -23,6 +37,8 @@ class Account {
     this.savedLocalIds = const <String>[],
     this.localId,
     this.isVerified = false,
+    this.plan = AccountPlan.free,
+    this.planSince,
     this.bio = '',
     this.languages = const <String>[],
     this.memberSince,
@@ -38,6 +54,8 @@ class Account {
     savedLocalIds: asStringList(json['savedLocalIds']),
     localId: json['localId'] is String ? json['localId'] as String : null,
     isVerified: asBool(json['isVerified']),
+    plan: asEnum(json['plan'], AccountPlan.values, AccountPlan.free),
+    planSince: DateTime.tryParse(asString(json['planSince'])),
     bio: asString(json['bio']),
     languages: asStringList(json['languages']),
     memberSince: DateTime.tryParse(asString(json['memberSince'])),
@@ -61,6 +79,11 @@ class Account {
   /// everybody today: nothing in the app verifies one yet, and a badge
   /// nobody earned is worse than no badge.
   final bool isVerified;
+
+  /// The tier this account is on, and when it started. Set by the server
+  /// after a payment arrives — the app can show it, never change it.
+  final AccountPlan plan;
+  final DateTime? planSince;
 
   final String bio;
   final List<String> languages;

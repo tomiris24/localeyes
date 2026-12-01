@@ -43,6 +43,7 @@ class FakeServer {
   late List<Map<String, dynamic>> _locals;
   List<Map<String, dynamic>> _bookings = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _meetups = <Map<String, dynamic>>[];
+  Map<String, Object?>? _planRequest;
   final List<Map<String, dynamic>> _chatLines = <Map<String, dynamic>>[];
   int _created = 0;
 
@@ -97,6 +98,7 @@ class FakeServer {
       }, status: 201);
     }
     if (path.startsWith('/chats')) return _chats(request, path);
+    if (path.startsWith('/plans')) return _plans(request, path);
     if (path == '/events') {
       return _json(<String, bool>{'ok': true}, status: 201);
     }
@@ -671,4 +673,54 @@ class FakeServer {
 
   http.Response _notFound() =>
       _json(<String, String>{'error': 'Not found'}, status: 404);
+
+  /// The tiers, and a guide's claim to have paid for one. Mirrors
+  /// `server/src/routes/plans.js`: a claim is only ever recorded, never
+  /// granted — the plan on the account does not move.
+  Future<http.Response> _plans(http.Request request, String path) async {
+    if (request.method == 'GET' && path == '/plans') {
+      return _json(<String, Object?>{
+        'plans': <Map<String, Object?>>[
+          <String, Object?>{
+            'id': 'free',
+            'name': 'Listed',
+            'price': 0,
+            'currency': 'USD',
+            'takeRate': 15,
+            'summary': 'For a guide trying the platform.',
+            'features': <String>['15% of each confirmed booking'],
+          },
+          <String, Object?>{
+            'id': 'pro',
+            'name': 'Pro',
+            'price': 19,
+            'currency': 'USD',
+            'takeRate': 10,
+            'summary': 'Pays for itself at six bookings a month.',
+            'features': <String>['Priority in the feed'],
+          },
+        ],
+        'paymentInstructions': 'Kaspi transfer to +7 700 000 00 00',
+      });
+    }
+
+    if (request.method == 'GET' && path == '/plans/request') {
+      return _json(_planRequest ?? <String, Object?>{});
+    }
+
+    if (request.method == 'POST' && path == '/plans/request') {
+      final Map<String, dynamic> body =
+          jsonDecode(request.body) as Map<String, dynamic>;
+      _planRequest = <String, Object?>{
+        '_id': 'pr-1',
+        'plan': body['plan'],
+        'note': body['note'],
+        'status': 'pending',
+        'createdAt': DateTime.now().toIso8601String(),
+      };
+      return _json(_planRequest!, status: 201);
+    }
+
+    return _notFound();
+  }
 }

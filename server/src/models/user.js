@@ -4,6 +4,10 @@ const { Schema } = mongoose;
 
 export const ROLES = ['traveller', 'guide'];
 
+// What a guide pays for, from the pricing in the business model: Listed is
+// free and keeps the full 15 % take rate, Pro and Studio buy it down.
+export const PLANS = ['free', 'pro', 'studio'];
+
 const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -33,6 +37,15 @@ const userSchema = new Schema(
     // rather than showing a badge nobody earned.
     isVerified: { type: Boolean, default: false },
 
+    // The paid tier, and the evidence behind it. An account can never put
+    // itself on a paid plan — only the admin route can, after a payment has
+    // actually arrived, so "paid" here means somebody really paid.
+    plan: { type: String, enum: PLANS, default: 'free' },
+    planSince: { type: Date, default: null },
+    // How it was paid: a transaction id, a receipt number, an invoice. Kept
+    // so the record can be traced back to the money.
+    planProof: { type: String, default: '' },
+
     // When the terms and the privacy policy were accepted — the record of
     // informed consent the data protection law asks for.
     acceptedTermsAt: { type: Date, default: null },
@@ -59,6 +72,8 @@ userSchema.methods.toPublic = function toPublic() {
     savedLocalIds: this.savedLocalIds,
     localId: this.localId,
     isVerified: this.isVerified,
+    plan: this.plan,
+    planSince: this.planSince,
     acceptedTermsAt: this.acceptedTermsAt,
     bio: this.bio,
     languages: this.languages,
