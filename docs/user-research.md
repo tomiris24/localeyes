@@ -50,34 +50,54 @@ wrong taps, and the sentence they said while stuck.
 
 Twenty recordings, 23–26 November 2026, kept in the team's shared drive —
 recordings are personal data and are not committed to this repository. Dates,
-file names and links below are read from the drive itself; the four middle
+file names and links below are read from the drive itself; the five middle
 columns are what the team fills in per session.
 
-| # | Recorded (Almaty) | File | Size | Participant | Role | Type | Key finding | Link |
+**Length** is the number the rubric counts: every session has to run at least
+three minutes, and a register that states it is what makes that checkable.
+Drive shows it on the file's preview; file size is not a substitute and is
+not kept here.
+
+| # | Recorded (Almaty) | File | Length | Participant | Role | Type | Key finding | Link |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 23 Nov 2026, 20:25 | `Feedback_1.mov` | 75 MB |  | traveller | app feedback |  | [video](https://drive.google.com/file/d/1qGw_nCwb5so7dbAF8p2Y-GLIdnDjRRpx/view) |
-| 2 | 23 Nov 2026, 20:27 | `S_i.MOV` | 144 MB |  | traveller | interview |  | [video](https://drive.google.com/file/d/1M_oRmy1275wzBtvblpcWpKluZHPhiq_e/view) |
-| 3 | 23 Nov 2026, 21:38 | `F_2.MOV` | 87 MB |  | traveller | app feedback |  | [video](https://drive.google.com/file/d/1ARKMpSHybnKkvpHn4ipf7R5rP1y7icio/view) |
-| 4 | 23 Nov 2026, 21:39 | `A_i.mov` | 127 MB |  | traveller | interview |  | [video](https://drive.google.com/file/d/1idufqtfrhqS1NeNKRghdodTKf7uFKb9s/view) |
-| 5 | 24 Nov 2026, 15:25 | `#4.MOV` | 136 MB | P4 | guide | interview + feedback |  | [video](https://drive.google.com/file/d/1ppAwUlCtJSu9VXFclcJicBgzz3grp0rr/view) |
-| 6 | 24 Nov 2026, 15:56 | `#3.MOV` | 162 MB | P3 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1oi40jJL3heILcttv1nh8y5p7umwpQg1u/view) |
-| 7 | 24 Nov 2026, 16:02 | `#5.MOV` | 119 MB | P5 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1WttMhgh3ADTWv5tFKL9IuOy-3Hf6sckC/view) |
-| 8 | 25 Nov 2026, 22:40 | `#6.MOV` | 303 MB | P6 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1Pa_rOSjY-0GEL5OTRjOYpvD_LE92RGY1/view) |
-| 9 | 26 Nov 2026, 12:30 | `#7.mov` | 86 MB | P7 | guide | interview + feedback |  | [video](https://drive.google.com/file/d/123q1crT9jYtZLTLhJjIhjtDk4Us59esE/view) |
-| 10 | 26 Nov 2026, 12:34 | `#8.MOV` | 124 MB | P8 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1Om4HYSTc75dpLqHJONn11Cq_SNlL3Tw_/view) |
-| 11 | 26 Nov 2026, 13:04 | `#9.MOV` | 203 MB | P9 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/11uQISFKX5jVgkSs-F7Qnd39cpM4mTkm-/view) |
-| 12 | 26 Nov 2026, 15:52 | `#9_ф.MOV` | 101 MB | P9 | traveller | app feedback |  | [video](https://drive.google.com/file/d/1wM5ismcBFuacaqmdGR4-KL7NuPR_c9aZ/view) |
-| 13 | 26 Nov 2026, 15:57 | `#9_и.MOV` | 119 MB | P9 | traveller | interview |  | [video](https://drive.google.com/file/d/1Ir1xFMATCwTkqDhPzffP_SlBjJ19LPrn/view) |
-| 14 | 26 Nov 2026, 16:04 | `#10_и.MOV` | 147 MB | P10 | traveller | interview |  | [video](https://drive.google.com/file/d/1NoA-Aerr5I7EoGDXVDdmREehFW6UMioC/view) |
-| 15 | 26 Nov 2026, 16:07 | `#11_ф.MOV` | 122 MB | P11 | guide | app feedback |  | [video](https://drive.google.com/file/d/1kMLX3gqiOfNlFuLSqfhtnJgsYV5-1Eoo/view) |
-| 16 | 26 Nov 2026, 16:26 | `#11_и.MOV` | 268 MB | P11 | guide | interview |  | [video](https://drive.google.com/file/d/1VZahcRF1-VrUK9QXGXi7v1tuq2-tqAct/view) |
-| 17 | 26 Nov 2026, 16:34 | `#10_ф.MOV` | 276 MB | P10 | traveller | app feedback |  | [video](https://drive.google.com/file/d/10m7hljGh9IPOFVEdGsI34__dqsXBOGkU/view) |
-| 18 | 26 Nov 2026, 17:49 | `#12.MOV` | 402 MB | P12 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1Chsvgj5dapYyDqBTsiNwpBkYBOdBXwwA/view) |
-| 19 | 26 Nov 2026, 21:33 | `IMG_2376.mov` | 99 MB |  | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1En6iKX8GgyNE8b3JHJIopxiq6FsV-Q2j/view) |
-| 20 | 26 Nov 2026, 21:35 | `IMG_2377.MOV` | 119 MB |  | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1X0ZKv9T9nesPqTH_Yn4Fdo0MA8xOarul/view) |
+| 1 | 23 Nov 2026, 20:25 | `Feedback_1.mov` |  |  | traveller | app feedback |  | [video](https://drive.google.com/file/d/1qGw_nCwb5so7dbAF8p2Y-GLIdnDjRRpx/view) |
+| 2 | 23 Nov 2026, 20:27 | `S_i.MOV` |  |  | traveller | interview |  | [video](https://drive.google.com/file/d/1M_oRmy1275wzBtvblpcWpKluZHPhiq_e/view) |
+| 3 | 23 Nov 2026, 21:38 | `F_2.MOV` |  |  | traveller | app feedback |  | [video](https://drive.google.com/file/d/1ARKMpSHybnKkvpHn4ipf7R5rP1y7icio/view) |
+| 4 | 23 Nov 2026, 21:39 | `A_i.mov` |  |  | traveller | interview |  | [video](https://drive.google.com/file/d/1idufqtfrhqS1NeNKRghdodTKf7uFKb9s/view) |
+| 5 | 24 Nov 2026, 15:25 | `#4.MOV` |  | P4 | guide | interview + feedback |  | [video](https://drive.google.com/file/d/1ppAwUlCtJSu9VXFclcJicBgzz3grp0rr/view) |
+| 6 | 24 Nov 2026, 15:56 | `#3.MOV` |  | P3 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1oi40jJL3heILcttv1nh8y5p7umwpQg1u/view) |
+| 7 | 24 Nov 2026, 16:02 | `#5.MOV` |  | P5 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1WttMhgh3ADTWv5tFKL9IuOy-3Hf6sckC/view) |
+| 8 | 25 Nov 2026, 22:40 | `#6.MOV` |  | P6 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1Pa_rOSjY-0GEL5OTRjOYpvD_LE92RGY1/view) |
+| 9 | 26 Nov 2026, 12:30 | `#7.mov` |  | P7 | guide | interview + feedback |  | [video](https://drive.google.com/file/d/123q1crT9jYtZLTLhJjIhjtDk4Us59esE/view) |
+| 10 | 26 Nov 2026, 12:34 | `#8.MOV` |  | P8 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1Om4HYSTc75dpLqHJONn11Cq_SNlL3Tw_/view) |
+| 11 | 26 Nov 2026, 13:04 | `#9.MOV` |  | P9 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/11uQISFKX5jVgkSs-F7Qnd39cpM4mTkm-/view) |
+| 12 | 26 Nov 2026, 15:52 | `#9_ф.MOV` |  | P9 | traveller | app feedback |  | [video](https://drive.google.com/file/d/1wM5ismcBFuacaqmdGR4-KL7NuPR_c9aZ/view) |
+| 13 | 26 Nov 2026, 15:57 | `#9_и.MOV` |  | P9 | traveller | interview |  | [video](https://drive.google.com/file/d/1Ir1xFMATCwTkqDhPzffP_SlBjJ19LPrn/view) |
+| 14 | 26 Nov 2026, 16:04 | `#10_и.MOV` |  | P10 | traveller | interview |  | [video](https://drive.google.com/file/d/1NoA-Aerr5I7EoGDXVDdmREehFW6UMioC/view) |
+| 15 | 26 Nov 2026, 16:07 | `#11_ф.MOV` |  | P11 | guide | app feedback |  | [video](https://drive.google.com/file/d/1kMLX3gqiOfNlFuLSqfhtnJgsYV5-1Eoo/view) |
+| 16 | 26 Nov 2026, 16:26 | `#11_и.MOV` |  | P11 | guide | interview |  | [video](https://drive.google.com/file/d/1VZahcRF1-VrUK9QXGXi7v1tuq2-tqAct/view) |
+| 17 | 26 Nov 2026, 16:34 | `#10_ф.MOV` |  | P10 | traveller | app feedback |  | [video](https://drive.google.com/file/d/10m7hljGh9IPOFVEdGsI34__dqsXBOGkU/view) |
+| 18 | 26 Nov 2026, 17:49 | `#12.MOV` |  | P12 | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1Chsvgj5dapYyDqBTsiNwpBkYBOdBXwwA/view) |
+| 19 | 26 Nov 2026, 21:33 | `IMG_2376.mov` |  |  | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1En6iKX8GgyNE8b3JHJIopxiq6FsV-Q2j/view) |
+| 20 | 26 Nov 2026, 21:35 | `IMG_2377.MOV` |  |  | traveller | interview + feedback |  | [video](https://drive.google.com/file/d/1X0ZKv9T9nesPqTH_Yn4Fdo0MA8xOarul/view) |
 
 Participants are referred to by first name and initial in anything shown
 publicly — see section 5.
+
+### Two files in the drive are not in this register
+
+The shared folder holds 22 video files; twenty of them are the sessions
+above. The other two are not accounted for, and a panel that counts the
+folder will ask about them:
+
+| File | Recorded | Size | Uploaded by |
+| --- | --- | --- | --- |
+| `IMG_9091.MOV` | 1 Dec 2026 | 315 MB | Tomiris |
+| `IMG_8002.MOV` | 12 Oct 2026 | 16 MB | Tomiris |
+
+Either they are sessions and belong in the register with a row each, or they
+are something else and belong outside the folder. `IMG_8002.MOV` is small
+enough that it is probably shorter than the three minutes a session needs.
 
 ### How the twenty break down
 
@@ -198,6 +218,10 @@ enough at this scale and is what we used.
 ## 7. Still to do
 
 - [ ] Fill the register (section 2) — one row per video.
+- [ ] Write the length of every recording into the register, from the Drive
+      preview — the rubric counts minutes, and three is the minimum.
+- [ ] Decide what `IMG_9091.MOV` and `IMG_8002.MOV` are: register them or
+      move them out of the folder.
 - [ ] Mark which of the 20 are discovery and which are usability.
 - [ ] Pull two quotes per session, with the timestamp of the clip.
 - [ ] Compute per-task success rate for the usability sessions.
