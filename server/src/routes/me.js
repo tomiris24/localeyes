@@ -44,10 +44,12 @@ meRouter.patch('/', requireUser, async (req, res) => {
   const { name, interests, bio, languages, responseTime, yearsOfExperience } =
     req.body ?? {};
 
+  let renamed = false;
   if (name !== undefined) {
     if (String(name).trim().length < 2) {
       return res.status(400).json({ error: 'Enter your full name' });
     }
+    renamed = String(name).trim() !== req.user.name;
     req.user.name = String(name).trim();
   }
   if (interests !== undefined) req.user.interests = asStringList(interests);
@@ -59,6 +61,23 @@ meRouter.patch('/', requireUser, async (req, res) => {
   }
 
   await req.user.save();
+
+  // One name, everywhere it is shown. The guide block on a tour and the local
+  // profile are copies made when they were published, so a rename has to
+  // reach them too, or the account says one thing and the feed another.
+  if (renamed) {
+    await Promise.all([
+      Tour.updateMany(
+        { ownerId: req.user.id },
+        { $set: { 'guide.name': req.user.name } },
+      ),
+      LocalPerson.updateMany(
+        { ownerId: req.user.id },
+        { $set: { name: req.user.name } },
+      ),
+    ]);
+  }
+
   return res.json({ user: req.user.toPublic() });
 });
 
@@ -113,7 +132,9 @@ meRouter.put('/local', requireUser, async (req, res) => {
   if (problem) return res.status(400).json({ error: problem });
 
   const fields = {
-    name: String(body.name).trim(),
+    // The account's name, never a second one typed into this form: a person
+    // has one name in the product and it is the one they registered with.
+    name: req.user.name,
     age: Number(body.age) || 0,
     neighbourhood: body.neighbourhood,
     oneLiner: body.oneLiner,
@@ -146,9 +167,6 @@ meRouter.put('/local', requireUser, async (req, res) => {
 });
 
 function validateLocal(body) {
-  if (!body.name || String(body.name).trim().length < 2) {
-    return 'Enter your name';
-  }
   if (!body.oneLiner || String(body.oneLiner).trim().length < 10) {
     return 'Write one sentence about yourself';
   }

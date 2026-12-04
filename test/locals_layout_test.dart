@@ -108,6 +108,20 @@ void main() {
         },
       );
 
+      testWidgets('become a local publishes under the account name, at '
+          '${size.width}x${size.height}', (WidgetTester tester) async {
+        await SeedData.installApp(accountName: 'Inkar Tulegen');
+        await _setSize(tester, size);
+        await tester.pumpWidget(_wrap(const BecomeLocalScreen()));
+        await tester.pumpAndSettle();
+
+        // One name per person: the form shows the account's and never asks
+        // for a second one.
+        expect(find.text('Published as'), findsOneWidget);
+        expect(find.text('Inkar Tulegen'), findsOneWidget);
+        expect(find.widgetWithText(TextFormField, 'Name'), findsNothing);
+      });
+
       testWidgets('become a local, every field in error, at '
           '${size.width}x${size.height}', (WidgetTester tester) async {
         await _setSize(tester, size);
