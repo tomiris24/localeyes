@@ -361,7 +361,7 @@ built without thinking:
 | Fake or bought reviews | A review requires a booking of that tour, confirmed by the guide and not yet reviewed, and spends it. The rating is recomputed from reviews; it cannot be written by hand |
 | Algorithmic bias | Matching is a transparent overlap of interests the user picked themselves — no model, no inferred attributes, no proxy for ethnicity, gender or income. The reason for a match is shown in words ("you both like coffee and photography") |
 | AI hallucination | No generative AI in the product surface. The app shows what guides wrote and what the database holds |
-| Dark patterns in billing | No subscription and no auto-renewal exists. When payments ship, the rule is already written: price and cancellation terms on the same screen as the button, cancellation in the same number of taps as signing up |
+| Dark patterns in billing | A paid tier buys a fixed period and stops on its own: nothing renews automatically, no card is stored, and the end date is on the profile and the plans screen. Money moves by transfer, so a guide stops paying by not paying again. Price and period are on the same screen as the button |
 | Safety of a first meeting | Meetups default to a public meeting place, chosen from a list; the local confirms or declines; both sides see the status |
 | Pressure selling | No countdown timers, no "3 people are looking at this", no fake scarcity |
 

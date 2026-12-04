@@ -253,11 +253,16 @@ class ProfileScreen extends StatelessWidget {
                                   if (account != null &&
                                       account.role == UserRole.guide)
                                     TagChip(
-                                      label: account.plan.label,
+                                      // An expired tier is named, not hidden:
+                                      // it was paid for, it just ran out.
+                                      label: account.plan.isPaid &&
+                                              !account.isPlanActive
+                                          ? '${account.plan.label} ended'
+                                          : account.plan.label,
                                       icon: account.plan.isPaid
                                           ? Icons.workspace_premium_outlined
                                           : Icons.storefront_outlined,
-                                      tone: account.plan.isPaid
+                                      tone: account.isPlanActive
                                           ? ChipTone.success
                                           : ChipTone.outline,
                                       dense: true,
@@ -314,9 +319,7 @@ class ProfileScreen extends StatelessWidget {
                 _MenuTile(
                   icon: Icons.workspace_premium_outlined,
                   title: 'Plans',
-                  subtitle: account.plan.isPaid
-                      ? 'You are on ${account.plan.label}'
-                      : 'Pay less of each booking',
+                  subtitle: account.planStatusLine,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (BuildContext context) => const PlansScreen(),

@@ -49,6 +49,39 @@ void main() {
       expect(account.plan, AccountPlan.free);
     });
 
+    test('a paid tier is read with the date it runs out', () {
+      final Account account = Account.fromJson(<String, dynamic>{
+        'id': 'u5',
+        'name': 'Aigerim B.',
+        'email': 'aigerim@narxoz.kz',
+        'role': 'guide',
+        'plan': 'pro',
+        'planSince': '2026-12-01T10:00:00.000Z',
+        'planUntil': '2099-01-01T10:00:00.000Z',
+      });
+
+      expect(account.isPlanActive, isTrue);
+      expect(account.planStatusLine, contains('no auto-renewal'));
+    });
+
+    test('a tier whose period is over stops being active', () {
+      final Account account = Account.fromJson(<String, dynamic>{
+        'id': 'u6',
+        'name': 'Nurlan Z.',
+        'email': 'nurlan@narxoz.kz',
+        'role': 'guide',
+        'plan': 'pro',
+        'planSince': '2026-10-01T10:00:00.000Z',
+        'planUntil': '2026-11-01T10:00:00.000Z',
+      });
+
+      // The payment was real, so the tier keeps its name — it just bought a
+      // month that has passed.
+      expect(account.plan, AccountPlan.pro);
+      expect(account.isPlanActive, isFalse);
+      expect(account.planStatusLine, contains('ended on'));
+    });
+
     test('the proof of payment never reaches the app', () {
       // `planProof` is a transaction id kept for the record. The server does
       // not put it in `toPublic()`, and nothing in the client reads it.
