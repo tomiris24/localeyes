@@ -51,7 +51,8 @@ adminRouter.get('/users', async (_req, res) => {
 /// How many accounts there are, how many are paying, and how many came back
 /// after the day they registered — the three numbers worth a screenshot.
 adminRouter.get('/summary', async (_req, res) => {
-  const [total, byPlan, guides, withBooking, returning] = await Promise.all([
+  const now = new Date();
+  const [total, byPlan, guides, withBooking, returning, lapsed] = await Promise.all([
     User.countDocuments(),
     User.aggregate([{ $group: { _id: '$plan', count: { $sum: 1 } } }]),
     User.countDocuments({ role: 'guide' }),
@@ -74,6 +75,8 @@ adminRouter.get('/summary', async (_req, res) => {
       },
       { $count: 'people' },
     ]),
+    // Paid once, period over: still proof of a payment, no longer paying.
+    User.countDocuments({ plan: { $ne: 'free' }, planUntil: { $lt: now } }),
   ]);
 
   const plans = Object.fromEntries(PLANS.map((name) => [name, 0]));
@@ -85,10 +88,13 @@ adminRouter.get('/summary', async (_req, res) => {
     accounts: total,
     guides,
     plans,
-    paying: plans.pro + plans.studio,
+    // On a paid tier at all, and of those the ones whose period still runs.
+    everPaid: plans.pro + plans.studio,
+    paying: plans.pro + plans.studio - lapsed,
+    lapsed,
     travellersWhoBooked: withBooking.length,
     returning: returning[0]?.people ?? 0,
-    asOf: new Date(),
+    asOf: now,
   });
 });
 
@@ -98,7 +104,7 @@ adminRouter.get('/summary', async (_req, res) => {
 /// or an invoice number. A paid row with nothing behind it is worth less
 /// than no row at all.
 adminRouter.patch('/users/:id/plan', async (req, res) => {
-  const { plan, proof } = req.body ?? {};
+  const { plan, proof, months } = req.body ?? {};
   if (!PLANS.includes(plan)) {
     return res.status(400).json({ error: `Plan must be one of ${PLANS}` });
   }
@@ -109,9 +115,7 @@ adminRouter.patch('/users/:id/plan', async (req, res) => {
   const user = await User.findById(req.params.id);
   if (!user) return res.status(404).json({ error: 'No such account' });
 
-  user.plan = plan;
-  user.planSince = plan === 'free' ? null : new Date();
-  user.planProof = plan === 'free' ? '' : String(proof).trim();
+  user.applyPlan({ plan, proof, months: Number(months) || 1 });
   await user.save();
 
   return res.json(user.toPublic());
@@ -130,7 +134,7 @@ adminRouter.get('/plan-requests', async (req, res) => {
 /// moment an account becomes paying: the plan and the receipt are written
 /// together, so there is never a paid account with nothing behind it.
 adminRouter.patch('/plan-requests/:id', async (req, res) => {
-  const { status, proof } = req.body ?? {};
+  const { status, proof, months } = req.body ?? {};
   if (!['approved', 'declined'].includes(status)) {
     return res.status(400).json({ error: 'Status must be approved or declined' });
   }
@@ -154,9 +158,7 @@ adminRouter.patch('/plan-requests/:id', async (req, res) => {
   const user = await User.findById(request.userId);
   if (!user) return res.status(404).json({ error: 'That account is gone' });
 
-  user.plan = request.plan;
-  user.planSince = new Date();
-  user.planProof = String(proof).trim();
+  user.applyPlan({ plan: request.plan, proof, months: Number(months) || 1 });
   await user.save();
 
   request.status = 'approved';
@@ -172,25 +174,49 @@ adminRouter.patch('/plan-requests/:id', async (req, res) => {
 adminRouter.get('/panel', async (req, res) => {
   const [users, requests] = await Promise.all([
     User.find()
-      .select('name email role plan planSince planProof createdAt')
+      .select('name email role plan planSince planUntil planProof planHistory createdAt')
       .sort({ createdAt: -1 })
       .lean(),
     PlanRequest.find().sort({ createdAt: -1 }).lean(),
   ]);
 
-  const paying = users.filter((u) => u.plan && u.plan !== 'free');
+  const now = new Date();
+  const onPaidTier = users.filter((u) => u.plan && u.plan !== 'free');
+  const active = onPaidTier.filter((u) => !u.planUntil || new Date(u.planUntil) > now);
   const when = (date) => (date ? new Date(date).toISOString().slice(0, 16).replace('T', ' ') : '—');
 
   const rows = users
-    .map(
-      (u) => `<tr>
+    .map((u) => {
+      const paid = u.plan && u.plan !== 'free';
+      const expired = paid && u.planUntil && new Date(u.planUntil) <= now;
+      return `<tr>
         <td>${esc(u.name)}</td>
         <td>${esc(u.email)}</td>
         <td>${esc(u.role)}</td>
-        <td class="${u.plan !== 'free' ? 'paid' : ''}">${esc(u.plan ?? 'free')}</td>
+        <td class="${!paid ? '' : expired ? 'expired' : 'paid'}">${esc(u.plan ?? 'free')}${
+          expired ? ' (expired)' : ''
+        }</td>
         <td>${when(u.planSince)}</td>
+        <td>${when(u.planUntil)}</td>
         <td>${esc(u.planProof ?? '')}</td>
         <td>${when(u.createdAt)}</td>
+      </tr>`;
+    })
+    .join('');
+
+  // The upgrade itself, not just the state after it: every move between
+  // tiers, newest first, with the receipt it was made against.
+  const changes = users
+    .flatMap((u) => (u.planHistory ?? []).map((change) => ({ ...change, user: u })))
+    .sort((a, b) => new Date(b.at) - new Date(a.at))
+    .map(
+      (c) => `<tr>
+        <td>${esc(c.user.name)}</td>
+        <td>${esc(c.user.email)}</td>
+        <td>${esc(c.from)} &rarr; <b>${esc(c.to)}</b></td>
+        <td>${when(c.at)}</td>
+        <td>${when(c.until)}</td>
+        <td>${esc(c.proof ?? '')}</td>
       </tr>`,
     )
     .join('');
@@ -201,6 +227,7 @@ adminRouter.get('/panel', async (req, res) => {
         r.status === 'pending'
           ? `<form method="post" action="/api/admin/plan-requests/${r._id}/approve?key=${encodeURIComponent(req.query.key ?? '')}">
                <input name="proof" placeholder="receipt or transaction id" required>
+               <input name="months" type="number" min="1" max="24" value="1" title="months paid for">
                <button type="submit">Approve</button>
              </form>`
           : esc(r.proof ?? '');
@@ -229,6 +256,7 @@ adminRouter.get('/panel', async (req, res) => {
   th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
   th { background: #f2f2f6; }
   .paid { color: #0a7a3d; font-weight: 600; }
+  .expired { color: #8a6d00; font-weight: 600; }
   input { padding: 4px 6px; }
   button { padding: 4px 10px; }
 </style></head><body>
@@ -237,13 +265,18 @@ adminRouter.get('/panel', async (req, res) => {
 <div class="counts">
   <div><b>${users.length}</b>accounts</div>
   <div><b>${users.filter((u) => u.role === 'guide').length}</b>guides</div>
-  <div><b>${paying.length}</b>paying</div>
+  <div><b>${active.length}</b>paying now</div>
+  <div><b>${onPaidTier.length}</b>ever paid</div>
   <div><b>${requests.filter((r) => r.status === 'pending').length}</b>claims waiting</div>
 </div>
 <h2>Plan claims</h2>
 <table><tr><th>Guide</th><th>Email</th><th>Plan</th><th>Said</th><th>Status</th><th>Asked</th><th>Proof</th></tr>${claims || '<tr><td colspan="7">Nothing yet</td></tr>'}</table>
+<h2>Plan changes</h2>
+<table><tr><th>Guide</th><th>Email</th><th>Change</th><th>When</th><th>Paid until</th><th>Proof</th></tr>${
+    changes || '<tr><td colspan="6">No account has changed tier yet</td></tr>'
+  }</table>
 <h2>Accounts</h2>
-<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Plan</th><th>Paid since</th><th>Proof</th><th>Registered</th></tr>${rows}</table>
+<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Plan</th><th>Paid since</th><th>Paid until</th><th>Proof</th><th>Registered</th></tr>${rows}</table>
 </body></html>`);
 });
 
@@ -260,9 +293,7 @@ adminRouter.post('/plan-requests/:id/approve', async (req, res) => {
   const user = await User.findById(request.userId);
   if (!user) return res.status(404).send('That account is gone');
 
-  user.plan = request.plan;
-  user.planSince = new Date();
-  user.planProof = proof;
+  user.applyPlan({ plan: request.plan, proof, months: Number(req.body?.months) || 1 });
   await user.save();
 
   request.status = 'approved';

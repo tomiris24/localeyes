@@ -58,8 +58,18 @@ class _PlansScreenState extends State<PlansScreen> {
     }
   }
 
-  AccountPlan get _current =>
-      AuthController.instance.account?.plan ?? AccountPlan.free;
+  Account? get _account => AuthController.instance.account;
+
+  AccountPlan get _current => _account?.plan ?? AccountPlan.free;
+
+  /// The same tier can be paid for again in its last week, or any time after
+  /// it has run out — the server refuses it before that, so the button
+  /// appears exactly when the money is due.
+  bool get _renewable {
+    final DateTime? until = _account?.planUntil;
+    if (!_current.isPaid || until == null) return false;
+    return until.isBefore(DateTime.now().add(const Duration(days: 7)));
+  }
 
   /// A request only blocks the buttons while it is still being checked.
   bool get _waiting => _request?.status == PlanRequestStatus.pending;
@@ -132,9 +142,12 @@ class _PlansScreenState extends State<PlansScreen> {
           _PlanCard(
             offer: offer,
             isCurrent: offer.plan == _current,
-            // Nothing to do on the tier you are already on, on the free one,
-            // or while a claim is still being checked.
-            onPaid: offer.plan == _current || offer.isFree || _waiting
+            status: offer.plan == _current ? _account?.planStatusLine : null,
+            isRenewal: offer.plan == _current,
+            // Nothing to do on the free tier, while a claim is being checked,
+            // or on the tier you are on until its period is nearly over.
+            onPaid: offer.isFree || _waiting ||
+                    (offer.plan == _current && !_renewable)
                 ? null
                 : () => _claimPaid(offer),
           ),
@@ -157,11 +170,19 @@ class _PlanCard extends StatelessWidget {
     required this.offer,
     required this.isCurrent,
     required this.onPaid,
+    this.status,
+    this.isRenewal = false,
   });
 
   final PlanOffer offer;
   final bool isCurrent;
   final VoidCallback? onPaid;
+
+  /// When this is the tier the guide is on: how long it runs for.
+  final String? status;
+
+  /// Paying again for the tier already held, rather than moving to a new one.
+  final bool isRenewal;
 
   @override
   Widget build(BuildContext context) {
@@ -193,6 +214,8 @@ class _PlanCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(offer.priceLabel, style: text.titleMedium),
+          if (status != null)
+            Text(status!, style: text.bodySmall),
           Text(
             '${offer.takeRate.toStringAsFixed(0)}% of each confirmed booking',
             style: text.bodySmall,
@@ -218,7 +241,11 @@ class _PlanCard extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: onPaid,
-                child: Text('I have paid for ${offer.name}'),
+                child: Text(
+                  isRenewal
+                      ? 'I have paid for another month'
+                      : 'I have paid for ${offer.name}',
+                ),
               ),
             ),
           ],
@@ -273,6 +300,12 @@ class _PaidSheetState extends State<_PaidSheet> {
                 ? 'Get in touch and we will send you the transfer details.'
                 : widget.instructions,
             style: text.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'One month. Nothing renews by itself — when it runs out you are '
+            'back on Listed until you pay again.',
+            style: text.bodySmall,
           ),
           const SizedBox(height: AppSpacing.lg),
           TextField(

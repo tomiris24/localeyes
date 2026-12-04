@@ -1,5 +1,20 @@
 import 'json.dart';
 
+const List<String> _months = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
 /// Which side of the marketplace an account belongs to.
 enum UserRole { traveller, guide }
 
@@ -39,6 +54,7 @@ class Account {
     this.isVerified = false,
     this.plan = AccountPlan.free,
     this.planSince,
+    this.planUntil,
     this.bio = '',
     this.languages = const <String>[],
     this.memberSince,
@@ -56,6 +72,7 @@ class Account {
     isVerified: asBool(json['isVerified']),
     plan: asEnum(json['plan'], AccountPlan.values, AccountPlan.free),
     planSince: DateTime.tryParse(asString(json['planSince'])),
+    planUntil: DateTime.tryParse(asString(json['planUntil'])),
     bio: asString(json['bio']),
     languages: asStringList(json['languages']),
     memberSince: DateTime.tryParse(asString(json['memberSince'])),
@@ -84,6 +101,36 @@ class Account {
   /// after a payment arrives — the app can show it, never change it.
   final AccountPlan plan;
   final DateTime? planSince;
+
+  /// When the paid period runs out. Nothing renews by itself: after this
+  /// date the guide is back on Listed until they pay again.
+  final DateTime? planUntil;
+
+  /// A paid tier that is still running. An expired one keeps its name — the
+  /// payment was real — but buys nothing any more.
+  bool get isPlanActive {
+    if (!plan.isPaid) return false;
+    final DateTime? until = planUntil;
+    return until == null || until.isAfter(DateTime.now());
+  }
+
+  /// "3 Jan 2027", or null when the tier has no end date.
+  String? get planUntilLabel {
+    final DateTime? until = planUntil;
+    if (until == null) return null;
+    final DateTime local = until.toLocal();
+    return '${local.day} ${_months[local.month - 1]} ${local.year}';
+  }
+
+  /// The one line the profile and the plans screen both show about the tier.
+  String get planStatusLine {
+    if (!plan.isPaid) return 'Pay less of each booking';
+    final String? until = planUntilLabel;
+    if (until == null) return 'You are on ${plan.label}';
+    return isPlanActive
+        ? '${plan.label} until $until · no auto-renewal'
+        : '${plan.label} ended on $until';
+  }
 
   final String bio;
   final List<String> languages;

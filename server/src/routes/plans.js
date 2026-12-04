@@ -80,7 +80,15 @@ plansRouter.post('/request', requireUser, async (req, res) => {
   if (req.user.role !== 'guide') {
     return res.status(403).json({ error: 'Only a guide pays for a tier' });
   }
-  if (req.user.plan === plan) {
+  // The same tier again is a renewal, not a mistake — but only once the
+  // period is nearly over, so nobody pays twice for the same month.
+  if (req.user.plan === plan && req.user.planUntil && req.user.planUntil > renewableFrom()) {
+    return res.status(409).json({
+      error: `Your ${plan} runs until ${req.user.planUntil.toISOString().slice(0, 10)}`,
+      code: 'not_due_yet',
+    });
+  }
+  if (req.user.plan === plan && !req.user.planUntil) {
     return res.status(409).json({ error: `You are already on ${plan}` });
   }
 
@@ -105,6 +113,14 @@ plansRouter.post('/request', requireUser, async (req, res) => {
 
   return res.status(201).json(request.toObject());
 });
+
+/// A tier can be paid for again in its last week; before that the button is
+/// refused rather than taking money for a month already bought.
+const RENEWAL_WINDOW_DAYS = 7;
+
+function renewableFrom() {
+  return new Date(Date.now() + RENEWAL_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+}
 
 /// What this account has asked for, so the app can say "waiting" instead of
 /// offering the same button again.
