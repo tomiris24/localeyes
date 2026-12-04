@@ -45,8 +45,13 @@ Future<Tour> _publishTour() async {
   );
 }
 
+/// A booking takes two people: the traveller asks, the guide answers. The
+/// server refuses a guide booking their own tour, so the test cannot pretend
+/// one account is both.
 Future<Booking> _bookAndConfirm(Tour tour) async {
   final LocalEyesApi api = LocalEyesApi();
+
+  await _asTraveller();
   final List<Booking> sent = await api.requestBookings(<Map<String, Object?>>[
     <String, Object?>{
       'tourId': tour.id,
@@ -54,8 +59,26 @@ Future<Booking> _bookAndConfirm(Tour tour) async {
       'guests': 1,
     },
   ]);
-  return api.setBookingStatus(sent.single.id, BookingStatus.confirmed);
+
+  await _asGuide();
+  final Booking answered =
+      await api.setBookingStatus(sent.single.id, BookingStatus.confirmed);
+
+  // The traveller is the one who reviews, so the session ends up theirs.
+  await _asTraveller();
+  return answered;
 }
+
+Future<void> _asTraveller() => SeedData.signInAs(
+  name: 'Aruzhan T.',
+  email: 'aruzhan@narxoz.kz',
+);
+
+Future<void> _asGuide() => SeedData.signInAs(
+  name: 'Dias M.',
+  email: 'tomiris@narxoz.kz',
+  role: 'guide',
+);
 
 Future<void> _pumpBookings(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1.0;
@@ -141,6 +164,9 @@ void main() {
     ) async {
       await SeedData.installApp(accountName: 'Dias M.', role: 'guide');
       final Tour tour = await _publishTour();
+
+      // The traveller is the one who can call a request off.
+      await _asTraveller();
       await LocalEyesApi().requestBookings(<Map<String, Object?>>[
         <String, Object?>{'tourId': tour.id, 'guests': 1},
       ]);

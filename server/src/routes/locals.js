@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { optionalUser } from '../auth.js';
+import { requireUser } from '../auth.js';
 import { LocalPerson } from '../models/local_person.js';
 import { MeetupRequest } from '../models/meetup_request.js';
 
@@ -23,20 +23,24 @@ localsRouter.get('/:id', async (req, res) => {
   res.json(person);
 });
 
-// The meetup form posts here; the local answers it in a later milestone.
-localsRouter.post('/:id/meetups', optionalUser, async (req, res) => {
+// The meetup form posts here. Signed in, always: a stranger asking to meet
+// somebody is the one place in this product where anonymity is not a feature,
+// and the local has to be able to answer in the chat afterwards.
+localsRouter.post('/:id/meetups', requireUser, async (req, res) => {
   const person = await LocalPerson.findOne({ id: req.params.id }).lean();
   if (!person) return res.status(404).json({ error: 'Local not found' });
-
-  const { travellerName, when, meetingPlace, message } = req.body ?? {};
-  if (!travellerName) {
-    return res.status(400).json({ error: 'travellerName is required' });
+  if (req.user.localId === person.id) {
+    return res.status(400).json({ error: 'That is your own profile' });
   }
+
+  const { when, meetingPlace, message } = req.body ?? {};
 
   const request = await MeetupRequest.create({
     localId: person.id,
-    travellerId: req.user?.id ?? null,
-    travellerName,
+    travellerId: req.user.id,
+    // The name on the request is the account's. Nobody introduces themselves
+    // to a stranger under a name the product cannot stand behind.
+    travellerName: req.user.name,
     when,
     meetingPlace,
     message,
@@ -44,9 +48,5 @@ localsRouter.post('/:id/meetups', optionalUser, async (req, res) => {
   res.status(201).json(request.toObject());
 });
 
-localsRouter.get('/:id/meetups', async (req, res) => {
-  const requests = await MeetupRequest.find({ localId: req.params.id })
-    .sort({ createdAt: -1 })
-    .lean();
-  res.json(requests);
-});
+// Who asked to meet somebody, when and where is theirs to read, not the
+// internet's: the local reads their own requests through `/api/me/meetups`.

@@ -27,6 +27,10 @@ import 'fake_server.dart';
 class SeedData {
   SeedData._();
 
+  /// The server [installApp] put behind the app, so a test can add a second
+  /// account to it and switch between them.
+  static FakeServer? _server;
+
   static List<Object?> _list(String name) =>
       jsonDecode(File('server/seed/$name.json').readAsStringSync())
           as List<Object?>;
@@ -72,6 +76,7 @@ class SeedData {
     SettingsController.instance = SettingsController();
 
     final FakeServer server = FakeServer();
+    _server = server;
     // One client for both, exactly as the app runs: the token the session
     // sets is then on every request the data layer makes too.
     final ApiClient client = ApiClient(client: server.client());
@@ -92,5 +97,25 @@ class SeedData {
     AuthController.instance = auth;
 
     return store;
+  }
+
+  /// Signs in as somebody else on the same server, creating the account the
+  /// first time. Two sides of a booking are two accounts — the server refuses
+  /// a guide booking their own tour, as it should.
+  static Future<void> signInAs({
+    required String name,
+    required String email,
+    String role = 'traveller',
+  }) async {
+    final FakeServer server = _server!;
+    server.addAccount(
+      name: name,
+      email: email,
+      password: 'secret123',
+      role: role,
+    );
+    final AuthController auth = AuthController(api: AuthApi(client: ApiClient.shared));
+    await auth.signIn(email: email, password: 'secret123');
+    AuthController.instance = auth;
   }
 }

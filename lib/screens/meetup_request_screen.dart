@@ -6,7 +6,6 @@ import '../data/api_client.dart';
 import '../models/local_person.dart';
 import '../state/app_state.dart';
 import '../models/meetup.dart';
-import '../state/auth_controller.dart';
 import '../state/data_store.dart';
 import '../widgets/hangout_row.dart';
 import '../widgets/section_header.dart';
@@ -84,7 +83,6 @@ class _MeetupRequestScreenState extends State<MeetupRequestScreen> {
       // their own profile, and the traveller sees the answer come back.
       final Meetup sent = await DataStore.instance.sendMeetupRequest(
         localId: widget.person.id,
-        travellerName: AuthController.instance.account?.name ?? 'A traveller',
         when: '$_day, ${_time.toLowerCase()}',
         meetingPlace: _place,
         message: message,

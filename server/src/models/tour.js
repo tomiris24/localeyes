@@ -40,10 +40,13 @@ const reviewSchema = new Schema(
     author: String,
     country: String,
     rating: Number,
+    // Kept for the reviews that were seeded with a phrase instead of a date;
+    // anything written through the API carries `createdAt` and the age is
+    // computed when the tour is read, so "just now" cannot stay true forever.
     timeAgo: String,
     text: String,
   },
-  { _id: false },
+  { _id: false, timestamps: { createdAt: true, updatedAt: false } },
 );
 
 const tourSchema = new Schema(

@@ -75,6 +75,9 @@ class FakeServer {
     required String password,
     String role = 'traveller',
   }) {
+    // Adding the same address twice would hand it a new id and detach it from
+    // everything it already owns, so an existing account is left alone.
+    if (_users.containsKey(email.toLowerCase())) return;
     _users[email.toLowerCase()] = <String, dynamic>{
       'id': 'u${_users.length + 1}',
       'name': name,
@@ -162,7 +165,7 @@ class FakeServer {
         '_id': 'm-${_meetups.length + 1}',
         'localId': path.split('/')[2],
         'travellerId': _userFor(request)?['id'],
-        'travellerName': body['travellerName'],
+        'travellerName': _userFor(request)?['name'],
         'when': body['when'],
         'meetingPlace': body['meetingPlace'],
         'message': body['message'],
@@ -410,7 +413,20 @@ class FakeServer {
         if (tour.isEmpty) {
           return _json(<String, String>{'error': 'No tour'}, status: 404);
         }
+        if (tour['ownerId'] != null && tour['ownerId'] == user['id']) {
+          return _json(<String, String>{
+            'error': 'This is your own tour',
+            'code': 'own_tour',
+          }, status: 403);
+        }
         final int guests = (item['guests'] as num?)?.toInt() ?? 1;
+        final int maxGuests = (tour['maxGuests'] as num?)?.toInt() ?? 8;
+        if (guests > maxGuests) {
+          return _json(<String, String>{
+            'error': 'This tour takes at most $maxGuests people',
+            'code': 'too_many_guests',
+          }, status: 400);
+        }
         final num price = tour['pricePerPerson'] as num? ?? 0;
         created.add(<String, dynamic>{
           '_id': 'b-${_bookings.length + created.length + 1}',
