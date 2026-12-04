@@ -111,4 +111,12 @@ class LocalStore {
 
   static Future<void> setNotesJson(String value) =>
       prefs.setString(notesKey, value);
+
+  /// Everything this phone keeps about the person using it. Called when an
+  /// account is deleted: "we delete your data" has to include the copy on
+  /// the device, not only the rows on the server.
+  static Future<void> clearPersonalData() async {
+    await prefs.remove(notesKey);
+    await prefs.remove(nameKey);
+  }
 }

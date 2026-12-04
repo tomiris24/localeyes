@@ -11,6 +11,7 @@ import 'package:localeyes/data/auth_api.dart';
 import 'package:localeyes/data/local_store.dart';
 import 'package:localeyes/data/localeyes_api.dart';
 import 'package:localeyes/state/auth_controller.dart';
+import 'package:localeyes/state/notes_controller.dart';
 import 'package:localeyes/state/settings_controller.dart';
 import 'package:localeyes/state/data_store.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -74,6 +75,8 @@ class SeedData {
     LocalStore.reset();
     await LocalStore.init();
     SettingsController.instance = SettingsController();
+    // The notes live on the phone, so a fresh install starts with none.
+    NotesController.instance = NotesController();
 
     final FakeServer server = FakeServer();
     _server = server;

@@ -142,9 +142,13 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   }
 
   String get _firstName {
-    final String name = SettingsController.instance.hasDisplayName
-        ? SettingsController.instance.displayName
-        : AuthController.instance.account?.name ?? 'traveller';
+    // The account's name, always, when there is one: the phone's own display
+    // name is what a visitor with no account is greeted by.
+    final String name =
+        AuthController.instance.account?.name ??
+        (SettingsController.instance.hasDisplayName
+            ? SettingsController.instance.displayName
+            : 'traveller');
     return name.trim().split(RegExp(r'\s+')).first;
   }
 

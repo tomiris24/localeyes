@@ -7,6 +7,8 @@ import '../data/auth_api.dart';
 import '../data/localeyes_api.dart';
 import '../data/local_store.dart';
 import '../models/account.dart';
+import 'notes_controller.dart';
+import 'settings_controller.dart';
 
 /// Whether anybody is signed in — and whether we know yet.
 enum AuthStatus { unknown, signedOut, signedIn }
@@ -113,6 +115,9 @@ class AuthController extends ChangeNotifier {
   /// account owned goes with it — see the privacy policy.
   Future<void> deleteAccount() async {
     await LocalEyesApi().deleteAccount();
+    // The notes and the name this phone kept were the deleted account's.
+    await NotesController.instance.clear();
+    SettingsController.instance.reload();
     await signOut();
   }
 

@@ -200,7 +200,9 @@ class ProfileScreen extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         AvatarCircle(
-                          initials: _initials(settings.displayName),
+                          initials: _initials(
+                            account?.name ?? settings.displayName,
+                          ),
                           size: 60,
                           isVerified: account?.isVerified ?? false,
                         ),
@@ -211,7 +213,7 @@ class ProfileScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                settings.displayName,
+                                account?.name ?? settings.displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleLarge,
@@ -426,8 +428,6 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               const _AppearanceCard(),
-              const SizedBox(height: AppSpacing.sm),
-              const _DisplayNameCard(),
               const SizedBox(height: AppSpacing.lg),
               SectionHeader(
                 title: isGuide ? 'What I show people' : 'What I like',
@@ -497,6 +497,10 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg),
               const SectionHeader(title: 'Account'),
               const SizedBox(height: AppSpacing.md),
+              if (account != null) ...<Widget>[
+                _NameCard(name: account.name),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               const _MenuTile(
                 icon: Icons.credit_card_rounded,
                 title: 'Payment methods',
@@ -687,22 +691,27 @@ class _AppearanceCard extends StatelessWidget {
   }
 }
 
-/// The name shown at the top of this screen. It is a preference, not an
-/// account field: it never leaves the phone, and a fresh install reads back
-/// "Guest User".
-class _DisplayNameCard extends StatefulWidget {
-  const _DisplayNameCard();
+/// The name everything else uses: the one on the account.
+///
+/// It used to be a preference kept on the phone, which meant the profile
+/// greeted you as one person while your tours and your messages carried
+/// another. Changing it here changes it on the account, and the server
+/// carries it to the tours and the local profile that were published under
+/// the old one.
+class _NameCard extends StatefulWidget {
+  const _NameCard({required this.name});
+
+  final String name;
 
   @override
-  State<_DisplayNameCard> createState() => _DisplayNameCardState();
+  State<_NameCard> createState() => _NameCardState();
 }
 
-class _DisplayNameCardState extends State<_DisplayNameCard> {
+class _NameCardState extends State<_NameCard> {
   late final TextEditingController _controller = TextEditingController(
-    text: context.read<SettingsController>().hasDisplayName
-        ? context.read<SettingsController>().displayName
-        : '',
+    text: widget.name,
   );
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -711,15 +720,26 @@ class _DisplayNameCardState extends State<_DisplayNameCard> {
   }
 
   Future<void> _save() async {
-    final SettingsController settings = context.read<SettingsController>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    await settings.setDisplayName(_controller.text);
-    if (!mounted) return;
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text('Saved as ${settings.displayName}')),
-      );
+    final String name = _controller.text.trim();
+    if (name == widget.name) return;
+
+    setState(() => _saving = true);
+    try {
+      final Account saved = await LocalEyesApi().updateAccount(name: name);
+      AuthController.instance.adopt(saved);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text('Saved as ${saved.name}')));
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   @override
@@ -736,7 +756,12 @@ class _DisplayNameCardState extends State<_DisplayNameCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('Display name', style: text.titleSmall),
+          Text('Your name', style: text.titleSmall),
+          const SizedBox(height: 2),
+          Text(
+            'Shown on your tours, your messages and your requests.',
+            style: text.bodySmall,
+          ),
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: <Widget>[
@@ -746,7 +771,7 @@ class _DisplayNameCardState extends State<_DisplayNameCard> {
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _save(),
                   decoration: InputDecoration(
-                    hintText: 'Guest User',
+                    hintText: 'Your full name',
                     filled: true,
                     fillColor: context.palette.surfaceHigh,
                     contentPadding: const EdgeInsets.symmetric(
@@ -770,7 +795,7 @@ class _DisplayNameCardState extends State<_DisplayNameCard> {
               ),
               const SizedBox(width: AppSpacing.sm),
               ElevatedButton(
-                onPressed: _save,
+                onPressed: _saving ? null : _save,
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(0, AppSize.buttonMedium),
                 ),
