@@ -12,6 +12,11 @@ Everything in this document is either a decision the two of us have taken, or
 a fact that can be checked in the product repository. Where a claim is backed
 by code, the file is named — section 9 is the index.
 
+> **This file is the source, not the submission.** Assignment 6 and the final
+> defense are defended together, so sections 2–8 below are merged into
+> `final-defense-brief.md` (sections 10–16), and that single brief is what goes
+> to Canvas. Edit here, then re-merge — or edit the brief and keep this in step.
+
 ---
 
 ## 1. Why this document exists
