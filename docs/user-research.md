@@ -160,6 +160,80 @@ and should be quoted with their base:
 
 ---
 
+## 3a. The interview corpus
+
+Separate from the twenty recorded sessions above, and much larger: the PMR
+evidence workbook on the team drive logs **57 screened interviews — 37
+travellers and 20 guides** — collected between October and November 2026 by the
+two founders with two coursemates helping on the interviews. The company is two
+people; the extra interviewers collected data and hold no stake in it. Each row carries the interview id, date, interviewer, the
+evidence file, and a Y/N mark against every hypothesis, which is what lets the
+percentages below be recomputed by anybody who opens it.
+
+### What the travellers' numbers say
+
+| Measure | Value | Base |
+| --- | --- | --- |
+| Time spent searching for a guide or tour | median **2 h**, and **3 h** among those who searched at all | 36 travellers with a number recorded; 6 did not search |
+| Searched **5 hours or more** | **28 %** | 10 of 36 |
+| The worst case in the sample | **48 h** | one traveller |
+| Spent on guides and tours, per trip | median **$75** (range $10–175) | 27 travellers |
+| Pain score 4 or 5 — a concrete bad incident or worse | **33 %** | 12 of 36 |
+| Used a guide or a tour at all | **28 of 37** | |
+
+Channels they searched through, counted across the sample: Instagram (15),
+Google Maps (11), TikTok (10), then Klook and TripAdvisor (4 each). The
+competition is not another marketplace — it is a social feed with no facts in it.
+
+### What the guides' numbers say
+
+| Measure | Value | Base |
+| --- | --- | --- |
+| Reported idle days last month | median **4 days** | 12 of 20 guides gave a number |
+| Hours a week spent finding clients | median **4 h**, worst case **24 h** | 9 guides |
+| Pain score 4 or 5 | **10 of 19** | |
+
+**The split that justifies the beachhead.** Nine of the twenty guides get their
+clients from an agency, and their median pain score is **2**. The guides who do
+not — who sell through Instagram and referrals — score **4**. The problem this
+venture solves is real for independent guides and largely absent for agency
+ones, which is exactly the segment the product is aimed at, and the strongest
+answer to "but agencies already do this".
+
+### Hypotheses, as the workbook scores them
+
+| | Hypothesis | Threshold | Result | Verdict |
+| --- | --- | --- | --- | --- |
+| H1 | Finding a trustworthy local guide is hard | ≥ 60 % | **62 %** (24/39) | Validated |
+| H2 | Trust or safety concerns through informal channels | ≥ 50 % | **50 %** (19/38) | Validated |
+| H3 | Actively tried to meet locals or other travellers | ≥ 40 % | **44 %** (17/39) | Validated |
+| H4 | Could not judge a fair price, or felt they overpaid | ≥ 40 % | **16 %** (6/38) | **Invalidated** |
+| H5 | Independent guides struggle to get a steady flow of clients | ≥ 60 % | **60 %** (12/20) | Validated |
+| H6 | Guides cannot verify clients / safety concern | ≥ 50 % | **40 %** (8/20) | Partially validated |
+
+**H4 is the one to say out loud.** Price opacity was a hypothesis and the
+interviews killed it: travellers largely knew what a tour should cost. The
+product keeps a fixed price on the tour because it removes haggling for the
+guide, not because travellers were lost without it — and a team that reports
+its own invalidated hypothesis is more credible than one whose every guess
+turned out right.
+
+### Before this is shown to a panel
+
+Three things in the workbook will not survive a close reading:
+
+- **Dates where numbers should be.** Sheets turned "1–2" into `2026-02-01` in
+  four cells (T-37 hours, G-08 idle days and hours, G-09 hours, G-17 idle
+  days). They are excluded from every figure above and should be retyped as
+  text.
+- **The Synthesis denominators.** The matrix counts 38–39 travellers asked,
+  while the log holds 37 rows. The formulas reach one row too far; the
+  percentages barely move, but the arithmetic has to survive being checked.
+- **Five empty guide rows** (G-21 to G-25) and one shifted row (G-17, whose
+  answers sit one column off) — either filled in or removed.
+
+---
+
 ## 4. You said → we changed
 
 The part a panel actually rewards: research that moved the product. Every row
