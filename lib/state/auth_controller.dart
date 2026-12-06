@@ -92,6 +92,24 @@ class AuthController extends ChangeNotifier {
     return _run(() => _api.signIn(email: email, password: password));
   }
 
+  /// A one-time code and the password it buys. Comes back signed in: by then
+  /// the address and the new password have both just been proved.
+  Future<bool> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+  }) {
+    _registering = false;
+    return _run(
+      () => _api.resetPassword(email: email, code: code, password: password),
+    );
+  }
+
+  /// Asks for the code. The answer is the same whether or not the address has
+  /// an account, so there is nothing here to tell them apart by.
+  Future<String> forgotPassword({required String email}) =>
+      _api.forgotPassword(email: email);
+
   /// Re-reads the account from the server — after publishing a local
   /// profile, say, when `localId` has just appeared on it.
   Future<void> refresh() async {

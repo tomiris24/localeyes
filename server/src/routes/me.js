@@ -5,6 +5,8 @@ import { AppEvent } from '../models/event.js';
 import { Booking } from '../models/booking.js';
 import { LocalPerson } from '../models/local_person.js';
 import { MeetupRequest } from '../models/meetup_request.js';
+import { Message } from '../models/message.js';
+import { PlanRequest } from '../models/plan_request.js';
 import { Tour } from '../models/tour.js';
 
 export const meRouter = Router();
@@ -62,19 +64,31 @@ meRouter.patch('/', requireUser, async (req, res) => {
 
   await req.user.save();
 
-  // One name, everywhere it is shown. The guide block on a tour and the local
-  // profile are copies made when they were published, so a rename has to
-  // reach them too, or the account says one thing and the feed another.
+  // One name, everywhere it is shown.
+  //
+  // Half a dozen collections carry a copy of it, written when the record was
+  // made: the guide block on a tour, the local profile, the name on a booking
+  // the guide reads, a meetup request, a chat line, a plan claim in the admin
+  // panel. A price copied onto a booking is the deal and must not move; a
+  // name is not part of the deal, so a rename reaches all of them.
   if (renamed) {
+    const name = req.user.name;
+    const id = req.user.id;
     await Promise.all([
+      Tour.updateMany({ ownerId: id }, { $set: { 'guide.name': name } }),
       Tour.updateMany(
-        { ownerId: req.user.id },
-        { $set: { 'guide.name': req.user.name } },
+        { 'reviews.authorId': id },
+        { $set: { 'reviews.$[review].author': name } },
+        { arrayFilters: [{ 'review.authorId': id }] },
       ),
-      LocalPerson.updateMany(
-        { ownerId: req.user.id },
-        { $set: { name: req.user.name } },
+      LocalPerson.updateMany({ ownerId: id }, { $set: { name } }),
+      Booking.updateMany({ travellerId: id }, { $set: { travellerName: name } }),
+      MeetupRequest.updateMany(
+        { travellerId: id },
+        { $set: { travellerName: name } },
       ),
+      Message.updateMany({ fromId: id }, { $set: { fromName: name } }),
+      PlanRequest.updateMany({ userId: id }, { $set: { userName: name } }),
     ]);
   }
 

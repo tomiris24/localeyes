@@ -26,6 +26,9 @@ class LocalStore {
   /// The notes list, as one JSON string.
   static const String notesKey = 'trip_notes';
 
+  /// Whether the three intro cards have been seen on this phone.
+  static const String introKey = 'intro_seen';
+
   /// The photo diary, as one JSON string. Only the paths are here — the
   /// photographs themselves sit in the app's own folder.
 
@@ -104,6 +107,12 @@ class LocalStore {
 
   static Future<void> setDisplayName(String value) =>
       prefs.setString(nameKey, value.trim());
+
+  // --- Intro --------------------------------------------------------------
+
+  static bool get introSeen => prefs.getBool(introKey) ?? false;
+
+  static Future<void> setIntroSeen() => prefs.setBool(introKey, true);
 
   // --- Notes --------------------------------------------------------------
 

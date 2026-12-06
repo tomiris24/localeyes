@@ -58,6 +58,13 @@ void main() {
       await SeedData.installApp();
       await _pumpApp(tester);
 
+      // The feed is long enough that the first card starts below the fold.
+      for (int i = 0;
+          i < 20 && find.byType(TourCard).evaluate().isEmpty;
+          i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
       final Finder card = find.byType(TourCard).first;
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();
@@ -234,6 +241,47 @@ void main() {
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
       expect(find.text('Confirmed'), findsOneWidget);
+    });
+  });
+
+  group('Changing your name', () {
+    testWidgets('reaches the records that kept a copy of the old one', (
+      WidgetTester tester,
+    ) async {
+      await SeedData.installApp(accountName: 'Dias M.', role: 'guide');
+      final LocalEyesApi api = LocalEyesApi();
+      final Tour published = await DataStore.instance.createTour(
+        _draftTour(DataStore.instance.tours.first),
+      );
+      expect(published.guide.name, 'Dias M.');
+
+      // A traveller books it, so there is a second copy of a name about.
+      await SeedData.signInAs(name: 'Aruzhan T.', email: 'aruzhan@narxoz.kz');
+      await api.requestBookings(<Map<String, Object?>>[
+        <String, Object?>{
+          'tourId': published.id,
+          'date': published.availableDates.first,
+          'guests': 1,
+        },
+      ]);
+
+      final Account renamed = await api.updateAccount(name: 'Aruzhan Tulegen');
+      expect(renamed.name, 'Aruzhan Tulegen');
+
+      // The booking the guide reads carries the new name, not the old one.
+      final List<Booking> mine = await api.fetchMyBookings();
+      expect(mine.single.travellerName, 'Aruzhan Tulegen');
+
+      // And the guide renaming themselves moves the name on their tour.
+      await SeedData.signInAs(
+        name: 'Dias M.',
+        email: 'tomiris@narxoz.kz',
+        role: 'guide',
+      );
+      await api.updateAccount(name: 'Dias Mukanov');
+      final List<Tour> tours = await api.fetchTours();
+      final Tour updated = tours.firstWhere((Tour t) => t.id == published.id);
+      expect(updated.guide.name, 'Dias Mukanov');
     });
   });
 

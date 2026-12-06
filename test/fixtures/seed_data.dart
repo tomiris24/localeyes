@@ -69,8 +69,13 @@ class SeedData {
     String accountName = 'Tomiris Suleimenova',
     String role = 'traveller',
   }) async {
-    // The phone's storage, as `main()` opens it before the first frame.
-    SharedPreferences.setMockInitialValues(storage);
+    // The phone's storage, as `main()` opens it before the first frame. The
+    // intro cards count as already seen unless a test asks for them: they are
+    // a first-launch screen, not something every other test should tap past.
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      LocalStore.introKey: true,
+      ...storage,
+    });
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     LocalStore.reset();
     await LocalStore.init();

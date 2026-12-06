@@ -37,6 +37,10 @@ const guideSchema = new Schema(
 
 const reviewSchema = new Schema(
   {
+    /// Who wrote it, so a rename can reach the name shown above the text.
+    /// Reviews written before this field exists keep the name they were
+    /// written under.
+    authorId: { type: String, index: true },
     author: String,
     country: String,
     rating: Number,

@@ -84,6 +84,7 @@ toursRouter.post('/:id/reviews', requireUser, async (req, res) => {
   }
 
   tour.reviews.push({
+    authorId: req.user.id,
     author: req.user.name,
     country: String(req.body?.country ?? '').trim(),
     rating,

@@ -17,7 +17,10 @@ import '../widgets/tour_card.dart';
 import 'cart_screen.dart';
 import 'home_shell.dart';
 import 'local_profile_screen.dart';
+import 'spots_screen.dart';
+import 'store_screen.dart';
 import 'tour_detail_screen.dart';
+import 'trip_notes_screen.dart';
 
 /// The home screen: who you are, what you are looking for, and the three
 /// ways in — people to meet, a category to browse, a tour to book.
@@ -178,6 +181,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 _buddiesBanner(context),
                 const SizedBox(height: AppSpacing.xl),
                 _popularNearby(context),
+                const SizedBox(height: AppSpacing.xl),
+                _moreInApp(context),
                 const SizedBox(height: AppSpacing.xl),
                 if (!filtered) ...<Widget>[
                   _forYou(context, app),
@@ -494,6 +499,58 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     );
   }
 
+  /// Three parts of the app that used to live only behind the "+" button in
+  /// the bottom bar. A tester opening the link cold never found them, so they
+  /// have a row on the page people actually read.
+  Widget _moreInApp(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: SectionHeader(
+            title: 'More in LocalEyes',
+            subtitle: 'Also under the + button in the bar below',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SizedBox(
+          height: 108,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            children: <Widget>[
+              _MoreCard(
+                icon: Icons.place_outlined,
+                title: 'Places locals love',
+                subtitle: 'Spots people added themselves',
+                onTap: () => _open(context, const SpotsScreen()),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              _MoreCard(
+                icon: Icons.storefront_rounded,
+                title: 'Guide picks',
+                subtitle: 'Kit the guides suggest',
+                onTap: () => _open(context, const StoreScreen()),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              _MoreCard(
+                icon: Icons.checklist_rounded,
+                title: 'Trip notes',
+                subtitle: 'Your list, kept on this phone',
+                onTap: () => _open(context, const TripNotesScreen()),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _open(BuildContext context, Widget screen) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (BuildContext context) => screen),
+  );
+
   Widget _tours(
     BuildContext context,
     AppState app,
@@ -695,6 +752,66 @@ class _CategoryCard extends StatelessWidget {
 
 /// A person on the home screen: who they are, when they are free, and what
 /// they are into.
+/// One of the "More in LocalEyes" cards: an icon, a name and one line about
+/// what is behind it.
+class _MoreCard extends StatelessWidget {
+  const _MoreCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+
+    return SizedBox(
+      width: 184,
+      child: Material(
+        color: context.palette.surface,
+        borderRadius: AppRadius.cardAll,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(color: context.palette.line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(icon, size: 22, color: context.palette.brandDeep),
+                const Spacer(),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BuddyCard extends StatelessWidget {
   const _BuddyCard({
     required this.person,

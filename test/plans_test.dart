@@ -56,6 +56,24 @@ void main() {
       expect(find.text('\$19 / month'), findsOneWidget);
     });
 
+    testWidgets('the sheet shows the email the payment is matched by', (
+      WidgetTester tester,
+    ) async {
+      await SeedData.installApp(accountName: 'Dias M.', role: 'guide');
+      await _pumpApp(tester);
+      await _openProfileTab(tester);
+      await tester.tap(find.text('Plans'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('I have paid for Pro'));
+      await tester.pumpAndSettle();
+
+      // A transfer carries no account id, so the address is the reference —
+      // which is the reason the app asks for one at sign-up.
+      expect(find.text('Put this in the transfer comment'), findsOneWidget);
+      expect(find.text('tomiris@narxoz.kz'), findsOneWidget);
+    });
+
     testWidgets('saying "I have paid" does not grant the plan', (
       WidgetTester tester,
     ) async {

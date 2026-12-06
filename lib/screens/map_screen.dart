@@ -228,6 +228,14 @@ class _MapScreenState extends State<MapScreen>
     );
   }
 
+  /// Esri's Canvas basemap, in the shade the app is running in. `layer` is
+  /// `Base` for the map itself or `Reference` for the labels above it.
+  static String _tiles(BuildContext context, String layer) {
+    final String shade = context.palette.isDark ? 'Dark' : 'Light';
+    return 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/'
+        'World_${shade}_Gray_$layer/MapServer/tile/{z}/{y}/{x}';
+  }
+
   Widget _buildMap(BuildContext context) {
     return FlutterMap(
       mapController: _map,
@@ -243,18 +251,17 @@ class _MapScreenState extends State<MapScreen>
         ),
       ),
       children: <Widget>[
+        // The map follows the app's theme. A light map inside a dark app is
+        // the one screen that looks like it belongs to something else —
+        // a tester said so before we noticed it ourselves.
         TileLayer(
-          urlTemplate:
-              'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/'
-              'World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+          urlTemplate: _tiles(context, 'Base'),
           userAgentPackageName: 'kz.narxoz.localeyes',
           maxNativeZoom: 16,
         ),
         // Street and district names ride above the route, not under it.
         TileLayer(
-          urlTemplate:
-              'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/'
-              'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+          urlTemplate: _tiles(context, 'Reference'),
           userAgentPackageName: 'kz.narxoz.localeyes',
           maxNativeZoom: 16,
         ),
@@ -265,7 +272,9 @@ class _MapScreenState extends State<MapScreen>
               Polyline<Object>(
                 points: _route!.points,
                 strokeWidth: 9,
-                color: Colors.white,
+                color: context.palette.isDark
+                    ? const Color(0xFF14141A)
+                    : Colors.white,
               ),
               Polyline<Object>(
                 points: _route!.points,

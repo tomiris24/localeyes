@@ -342,6 +342,12 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
+      // The feed is scrolled where it was left, and a ListView does not keep
+      // off-screen rows built, so the search row has to be brought back.
+      for (int i = 0; i < 20 && find.text('canyon').evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('canyon'), findsOneWidget);
     });
   });

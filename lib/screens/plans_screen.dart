@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/app_theme.dart';
 import '../data/api_client.dart';
@@ -81,6 +82,7 @@ class _PlansScreenState extends State<PlansScreen> {
       builder: (BuildContext context) => _PaidSheet(
         offer: offer,
         instructions: _catalog?.paymentInstructions ?? '',
+        email: _account?.email ?? '',
       ),
     );
     if (note == null || !mounted) return;
@@ -257,10 +259,19 @@ class _PlanCard extends StatelessWidget {
 
 /// Where the transfer goes, and what we need to find it afterwards.
 class _PaidSheet extends StatefulWidget {
-  const _PaidSheet({required this.offer, required this.instructions});
+  const _PaidSheet({
+    required this.offer,
+    required this.instructions,
+    required this.email,
+  });
 
   final PlanOffer offer;
   final String instructions;
+
+  /// The account's email. Money arrives as a transfer with no account id on
+  /// it, so this is what matches a payment to a person — which is the reason
+  /// we ask for an email at all.
+  final String email;
 
   @override
   State<_PaidSheet> createState() => _PaidSheetState();
@@ -301,6 +312,52 @@ class _PaidSheetState extends State<_PaidSheet> {
                 : widget.instructions,
             style: text.bodyMedium,
           ),
+          if (widget.email.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: context.palette.surfaceHigh,
+                borderRadius: AppRadius.cardAll,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('Put this in the transfer comment', style: text.bodySmall),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(widget.email, style: text.titleSmall),
+                      ),
+                      IconButton(
+                        tooltip: 'Copy',
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(text: widget.email),
+                          );
+                          ScaffoldMessenger.of(context)
+                            ..clearSnackBars()
+                            ..showSnackBar(
+                              const SnackBar(
+                                content: Text('Email copied'),
+                              ),
+                            );
+                        },
+                      ),
+                    ],
+                  ),
+                  Text(
+                    'It is how we find your payment: a transfer carries no '
+                    'account id, your email does.',
+                    style: text.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           Text(
             'One month. Nothing renews by itself — when it runs out you are '
