@@ -69,34 +69,3 @@ class _BookmarkBadgeState extends State<BookmarkBadge> {
     );
   }
 }
-
-/// Round translucent button used for "back" and "share" on the cover image.
-class CoverIconButton extends StatelessWidget {
-  const CoverIconButton({
-    super.key,
-    required this.icon,
-    required this.onPressed,
-    this.size = 40,
-  });
-
-  final IconData icon;
-  final VoidCallback onPressed;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.38),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Icon(icon, size: size * 0.5, color: Colors.white),
-        ),
-      ),
-    );
-  }
-}

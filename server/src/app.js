@@ -8,6 +8,7 @@ import { bookingsRouter } from './routes/bookings.js';
 import { catalogRouter } from './routes/catalog.js';
 import { chatsRouter } from './routes/chats.js';
 import { eventsRouter } from './routes/events.js';
+import { feedbackRouter } from './routes/feedback.js';
 import { localsRouter } from './routes/locals.js';
 import { meetupsRouter } from './routes/meetups.js';
 import { meRouter } from './routes/me.js';
@@ -71,6 +72,7 @@ export function createApp() {
   app.use('/api/bookings', bookingsRouter);
   app.use('/api/meetups', meetupsRouter);
   app.use('/api/events', eventsRouter);
+  app.use('/api/feedback', feedbackRouter);
   app.use('/api/chats', chatsRouter);
   app.use('/api/uploads', uploadsRouter);
   app.use('/api/tours', toursRouter);

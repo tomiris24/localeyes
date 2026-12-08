@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import { AppEvent } from '../models/event.js';
 import { Booking } from '../models/booking.js';
+import { Feedback } from '../models/feedback.js';
 import { PlanRequest } from '../models/plan_request.js';
 import { PLANS, User } from '../models/user.js';
 
@@ -172,13 +173,21 @@ adminRouter.patch('/plan-requests/:id', async (req, res) => {
 /// screenshot of raw JSON reads badly. No JavaScript: approving is an
 /// ordinary form post, so the page works with the key in the URL.
 adminRouter.get('/panel', async (req, res) => {
-  const [users, requests] = await Promise.all([
+  const [users, requests, feedback] = await Promise.all([
     User.find()
       .select('name email role plan planSince planUntil planProof planHistory createdAt')
       .sort({ createdAt: -1 })
       .lean(),
     PlanRequest.find().sort({ createdAt: -1 }).lean(),
+    Feedback.find().sort({ createdAt: -1 }).lean(),
   ]);
+
+  // What each account last said about the app, so the register below reads
+  // as "who they are and what they think" in one line.
+  const latestSaid = new Map();
+  for (const entry of feedback) {
+    if (!latestSaid.has(entry.userId)) latestSaid.set(entry.userId, entry);
+  }
 
   const now = new Date();
   const onPaidTier = users.filter((u) => u.plan && u.plan !== 'free');
@@ -200,6 +209,7 @@ adminRouter.get('/panel', async (req, res) => {
         <td>${when(u.planUntil)}</td>
         <td>${esc(u.planProof ?? '')}</td>
         <td>${when(u.createdAt)}</td>
+        <td>${said(latestSaid.get(u._id.toString()))}</td>
       </tr>`;
     })
     .join('');
@@ -250,6 +260,19 @@ adminRouter.get('/panel', async (req, res) => {
     })
     .join('');
 
+  const opinions = feedback
+    .map(
+      (f) => `<tr>
+        <td>${esc(f.userName ?? '')}</td>
+        <td><a href="mailto:${esc(f.userEmail ?? '')}">${esc(f.userEmail ?? '')}</a></td>
+        <td>${esc(f.role ?? '')}</td>
+        <td>${f.rating ? '&#9733;'.repeat(f.rating) : '&mdash;'}</td>
+        <td>${esc(f.text)}</td>
+        <td>${when(f.createdAt)}</td>
+      </tr>`,
+    )
+    .join('');
+
   res.type('html').send(`<!doctype html>
 <html><head><meta charset="utf-8"><title>LocalEyes admin</title>
 <style>
@@ -275,6 +298,7 @@ adminRouter.get('/panel', async (req, res) => {
   <div><b>${active.length}</b>paying now</div>
   <div><b>${onPaidTier.length}</b>ever paid</div>
   <div><b>${requests.filter((r) => r.status === 'pending').length}</b>claims waiting</div>
+  <div><b>${feedback.length}</b>wrote about the app</div>
 </div>
 <h2>Plan claims</h2>
 <table><tr><th>Guide</th><th>Email</th><th>Plan</th><th>Said</th><th>Status</th><th>Asked</th><th>Proof</th></tr>${claims || '<tr><td colspan="7">Nothing yet</td></tr>'}</table>
@@ -282,8 +306,12 @@ adminRouter.get('/panel', async (req, res) => {
 <table><tr><th>Guide</th><th>Email</th><th>Change</th><th>When</th><th>Paid until</th><th>Proof</th></tr>${
     changes || '<tr><td colspan="6">No account has changed tier yet</td></tr>'
   }</table>
+<h2>What people think of the app</h2>
+<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Stars</th><th>Said</th><th>When</th></tr>${
+    opinions || '<tr><td colspan="6">Nobody has written yet</td></tr>'
+  }</table>
 <h2>Accounts</h2>
-<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Plan</th><th>Paid since</th><th>Paid until</th><th>Proof</th><th>Registered</th></tr>${rows}</table>
+<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Plan</th><th>Paid since</th><th>Paid until</th><th>Proof</th><th>Registered</th><th>Says about the app</th></tr>${rows}</table>
 </body></html>`);
 });
 
@@ -310,6 +338,15 @@ adminRouter.post('/plan-requests/:id/approve', async (req, res) => {
   const key = encodeURIComponent(String(req.query.key ?? ''));
   return res.redirect(`/api/admin/panel?key=${key}`);
 });
+
+/// One account's latest opinion, short enough to sit in a table cell.
+function said(entry) {
+  if (!entry) return '&mdash;';
+  const stars = entry.rating ? `${'&#9733;'.repeat(entry.rating)} ` : '';
+  const long = entry.text.length > 120;
+  const text = esc(long ? entry.text.slice(0, 120) : entry.text);
+  return `${stars}${text}${long ? '&hellip;' : ''}`;
+}
 
 function esc(value) {
   return String(value ?? '').replace(

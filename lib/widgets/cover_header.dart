@@ -19,7 +19,6 @@ class CoverHeader extends StatelessWidget {
     required this.onToggleSaved,
     required this.height,
     this.borderRadius = BorderRadius.zero,
-    this.onShare,
   });
 
   final Tour tour;
@@ -27,7 +26,6 @@ class CoverHeader extends StatelessWidget {
   final VoidCallback onToggleSaved;
   final double height;
   final BorderRadius borderRadius;
-  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -64,23 +62,11 @@ class CoverHeader extends StatelessWidget {
               ),
             ),
 
-            // 4. Share and bookmark — the interactive part of the cover.
+            // 4. Bookmark — the interactive part of the cover.
             Positioned(
               top: AppSpacing.md,
               right: AppSpacing.lg,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (onShare != null) ...<Widget>[
-                    CoverIconButton(
-                      icon: Icons.ios_share_rounded,
-                      onPressed: onShare!,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                  BookmarkBadge(isSaved: isSaved, onPressed: onToggleSaved),
-                ],
-              ),
+              child: BookmarkBadge(isSaved: isSaved, onPressed: onToggleSaved),
             ),
 
             // 5. Location and badges. A Wrap keeps them on screen on any width.
