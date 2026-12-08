@@ -295,9 +295,11 @@ class LocalEyesApi {
       LocalPerson.fromJson(await _client.put('/me/local', body: profile));
 
   /// Sends the meetup form. The local answers it from their own profile.
+  ///
+  /// The name on the request is the account's, filled in by the server — the
+  /// app cannot introduce somebody under a name they did not register with.
   Future<Meetup> sendMeetupRequest({
     required String localId,
-    required String travellerName,
     required String when,
     required String meetingPlace,
     required String message,
@@ -305,7 +307,6 @@ class LocalEyesApi {
     await _client.post(
       '/locals/$localId/meetups',
       body: <String, Object?>{
-        'travellerName': travellerName,
         'when': when,
         'meetingPlace': meetingPlace,
         'message': message,

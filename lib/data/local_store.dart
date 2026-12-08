@@ -26,6 +26,9 @@ class LocalStore {
   /// The notes list, as one JSON string.
   static const String notesKey = 'trip_notes';
 
+  /// Whether the three intro cards have been seen on this phone.
+  static const String introKey = 'intro_seen';
+
   /// The photo diary, as one JSON string. Only the paths are here — the
   /// photographs themselves sit in the app's own folder.
 
@@ -105,10 +108,24 @@ class LocalStore {
   static Future<void> setDisplayName(String value) =>
       prefs.setString(nameKey, value.trim());
 
+  // --- Intro --------------------------------------------------------------
+
+  static bool get introSeen => prefs.getBool(introKey) ?? false;
+
+  static Future<void> setIntroSeen() => prefs.setBool(introKey, true);
+
   // --- Notes --------------------------------------------------------------
 
   static String? get notesJson => prefs.getString(notesKey);
 
   static Future<void> setNotesJson(String value) =>
       prefs.setString(notesKey, value);
+
+  /// Everything this phone keeps about the person using it. Called when an
+  /// account is deleted: "we delete your data" has to include the copy on
+  /// the device, not only the rows on the server.
+  static Future<void> clearPersonalData() async {
+    await prefs.remove(notesKey);
+    await prefs.remove(nameKey);
+  }
 }

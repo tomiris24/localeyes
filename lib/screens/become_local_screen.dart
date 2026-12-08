@@ -23,7 +23,6 @@ class BecomeLocalScreen extends StatefulWidget {
 class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _nameController = TextEditingController();
   final TextEditingController _ageController = TextEditingController();
   final TextEditingController _oneLinerController = TextEditingController();
   final TextEditingController _timesController = TextEditingController();
@@ -64,7 +63,6 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
 
   @override
   void dispose() {
-    _nameController.dispose();
     _ageController.dispose();
     _oneLinerController.dispose();
     _timesController.dispose();
@@ -73,13 +71,6 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
   }
 
   // ------------------------------------------------------------- validators
-
-  String? _validateName(String? value) {
-    final String name = (value ?? '').trim();
-    if (name.isEmpty) return 'Please enter your name';
-    if (name.length < 2) return 'Name is too short';
-    return null;
-  }
 
   String? _validateAge(String? value) {
     final String raw = (value ?? '').trim();
@@ -118,6 +109,10 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
 
   // ----------------------------------------------------------------- submit
 
+  /// The one name this person has in the product: the one they registered
+  /// with. The server ignores anything else, so the form does not ask again.
+  String get _accountName => AuthController.instance.account?.name ?? '';
+
   Future<void> _publish() async {
     final bool formOk = _formKey.currentState!.validate();
     final bool interestsOk = _interests.isNotEmpty;
@@ -141,7 +136,6 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
       // The profile becomes a record on the server and the Locals tab lists
       // it from there — nothing about it lives only on this phone.
       await DataStore.instance.publishLocalProfile(<String, Object?>{
-        'name': _nameController.text.trim(),
         'age': int.tryParse(_ageController.text.trim()) ?? 0,
         'neighbourhood': _area,
         'oneLiner': _oneLinerController.text.trim(),
@@ -172,7 +166,7 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
           title: const Text('You are on the map'),
           content: Text(
-            '${_nameController.text.trim()}, your profile is live. Travellers '
+            '$_accountName, your profile is live. Travellers '
             'who are into ${_interests.take(2).join(' and ').toLowerCase()} '
             'will see you first.',
           ),
@@ -236,13 +230,7 @@ class _BecomeLocalScreenState extends State<BecomeLocalScreen> {
 
                 const SectionHeader(title: 'About you'),
                 const SizedBox(height: AppSpacing.md),
-                _Field(
-                  controller: _nameController,
-                  label: 'Name',
-                  hint: 'Aizhan K.',
-                  validator: _validateName,
-                  textCapitalization: TextCapitalization.words,
-                ),
+                _PublishedAs(name: _accountName),
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -573,6 +561,42 @@ InputDecoration _decoration(
 }
 
 /// Label above the control, so a long label never squeezes the field itself.
+/// The name the profile goes out under. Read-only on purpose: it is the
+/// account's name, and changing it belongs on the profile screen, not here.
+class _PublishedAs extends StatelessWidget {
+  const _PublishedAs({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: context.palette.surfaceHigh,
+        borderRadius: AppRadius.cardAll,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('Published as', style: text.bodySmall),
+          const SizedBox(height: 2),
+          Text(name, style: text.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            'The name on your account. Change it on your profile and it '
+            'changes everywhere.',
+            style: text.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Labelled extends StatelessWidget {
   const _Labelled({required this.label, required this.child});
 
@@ -608,7 +632,6 @@ class _Field extends StatelessWidget {
     this.keyboardType,
     this.maxLines = 1,
     this.maxLength,
-    this.textCapitalization = TextCapitalization.sentences,
   });
 
   final TextEditingController controller;
@@ -618,7 +641,6 @@ class _Field extends StatelessWidget {
   final TextInputType? keyboardType;
   final int maxLines;
   final int? maxLength;
-  final TextCapitalization textCapitalization;
 
   @override
   Widget build(BuildContext context) {
@@ -630,7 +652,6 @@ class _Field extends StatelessWidget {
         keyboardType: keyboardType,
         maxLines: maxLines,
         maxLength: maxLength,
-        textCapitalization: textCapitalization,
         decoration: _decoration(context, hint),
       ),
     );

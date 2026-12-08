@@ -8,6 +8,7 @@ import 'package:localeyes/models/tour.dart';
 import 'package:localeyes/screens/profile_screen.dart';
 import 'package:localeyes/screens/tour_detail_screen.dart';
 import 'package:localeyes/state/app_state.dart';
+import 'package:localeyes/state/auth_controller.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
 import 'package:localeyes/widgets/cart_badge_button.dart';
 import 'package:localeyes/widgets/tour_card.dart';
@@ -247,6 +248,28 @@ void main() {
       );
       expect(find.text('1'), findsOneWidget);
     });
+
+    testWidgets('signing out empties the cart', (WidgetTester tester) async {
+      await _setSize(tester, const Size(390, 844));
+      await tester.pumpWidget(const LocalEyesApp());
+      await tester.pumpAndSettle();
+
+      await _tapFirstTour(tester);
+      await tester.tap(find.text('Add to cart'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      final CartBloc cart = BlocProvider.of<CartBloc>(
+        tester.element(find.byType(MaterialApp)),
+      );
+      expect(cart.state.items, isNotEmpty);
+
+      // What one person put in the cart is not the next person's to send.
+      await AuthController.instance.signOut();
+      await tester.pumpAndSettle();
+      expect(cart.state.items, isEmpty);
+    });
   });
 
   group('Navigation', () {
@@ -319,6 +342,12 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
+      // The feed is scrolled where it was left, and a ListView does not keep
+      // off-screen rows built, so the search row has to be brought back.
+      for (int i = 0; i < 20 && find.text('canyon').evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('canyon'), findsOneWidget);
     });
   });

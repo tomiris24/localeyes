@@ -7,6 +7,8 @@ import '../data/auth_api.dart';
 import '../data/localeyes_api.dart';
 import '../data/local_store.dart';
 import '../models/account.dart';
+import 'notes_controller.dart';
+import 'settings_controller.dart';
 
 /// Whether anybody is signed in — and whether we know yet.
 enum AuthStatus { unknown, signedOut, signedIn }
@@ -90,6 +92,24 @@ class AuthController extends ChangeNotifier {
     return _run(() => _api.signIn(email: email, password: password));
   }
 
+  /// A one-time code and the password it buys. Comes back signed in: by then
+  /// the address and the new password have both just been proved.
+  Future<bool> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+  }) {
+    _registering = false;
+    return _run(
+      () => _api.resetPassword(email: email, code: code, password: password),
+    );
+  }
+
+  /// Asks for the code. The answer is the same whether or not the address has
+  /// an account, so there is nothing here to tell them apart by.
+  Future<String> forgotPassword({required String email}) =>
+      _api.forgotPassword(email: email);
+
   /// Re-reads the account from the server — after publishing a local
   /// profile, say, when `localId` has just appeared on it.
   Future<void> refresh() async {
@@ -113,6 +133,9 @@ class AuthController extends ChangeNotifier {
   /// account owned goes with it — see the privacy policy.
   Future<void> deleteAccount() async {
     await LocalEyesApi().deleteAccount();
+    // The notes and the name this phone kept were the deleted account's.
+    await NotesController.instance.clear();
+    SettingsController.instance.reload();
     await signOut();
   }
 

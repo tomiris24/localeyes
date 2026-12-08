@@ -212,13 +212,11 @@ class DataStore extends ChangeNotifier {
 
   Future<Meetup> sendMeetupRequest({
     required String localId,
-    required String travellerName,
     required String when,
     required String meetingPlace,
     required String message,
   }) => _api.sendMeetupRequest(
     localId: localId,
-    travellerName: travellerName,
     when: when,
     meetingPlace: meetingPlace,
     message: message,

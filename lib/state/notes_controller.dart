@@ -19,7 +19,21 @@ class NotesController extends ChangeNotifier {
     _notes = _read();
   }
 
+  /// The one the app runs on. A singleton like [DataStore.instance], so
+  /// deleting an account can empty the list without a [BuildContext], and so
+  /// a rebuild of the app does not leave a disposed controller behind.
+  static NotesController instance = NotesController();
+
   late List<NoteItem> _notes;
+
+  /// Drops every note and the copy on disk. Deleting an account means the
+  /// notes written under it go too.
+  Future<void> clear() async {
+    _notes = <NoteItem>[];
+    notifyListeners();
+    await LocalStore.clearPersonalData();
+  }
+
 
   List<NoteItem> get notes => List<NoteItem>.unmodifiable(_notes);
 

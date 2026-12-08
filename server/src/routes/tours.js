@@ -18,7 +18,7 @@ toursRouter.get('/', async (req, res) => {
     filter.$or = [{ title: term }, { area: term }, { summary: term }];
   }
   const tours = await Tour.find(filter).sort({ id: 1 }).lean();
-  res.json(tours);
+  res.json(tours.map(shape));
 });
 
 // A guide publishes a tour. The guide block is built here, from the account,
@@ -42,7 +42,11 @@ toursRouter.post('/', requireUser, async (req, res) => {
     guide: guideFrom(req.user, owned + 1),
   });
 
-  res.status(201).json(tour.toObject());
+  // "3 tours" on a card has to mean three tours that exist, so every tour
+  // this guide has published is brought to the same count.
+  await syncTourCount(req.user.id);
+
+  res.status(201).json(shape(tour.toObject()));
 });
 
 // A review is earned, not offered: it takes a booking of this tour that the
@@ -51,6 +55,11 @@ toursRouter.post('/', requireUser, async (req, res) => {
 toursRouter.post('/:id/reviews', requireUser, async (req, res) => {
   const tour = await Tour.findOne({ id: req.params.id });
   if (!tour) return res.status(404).json({ error: 'Tour not found' });
+  // Belt and braces: booking your own tour is refused as well, so this can
+  // only be reached by a booking made before that rule existed.
+  if (tour.ownerId && tour.ownerId === req.user.id) {
+    return res.status(403).json({ error: 'You cannot review your own tour' });
+  }
 
   const booking = await Booking.findOne({
     tourId: tour.id,
@@ -75,10 +84,10 @@ toursRouter.post('/:id/reviews', requireUser, async (req, res) => {
   }
 
   tour.reviews.push({
+    authorId: req.user.id,
     author: req.user.name,
     country: String(req.body?.country ?? '').trim(),
     rating,
-    timeAgo: 'just now',
     text,
   });
 
@@ -91,13 +100,13 @@ toursRouter.post('/:id/reviews', requireUser, async (req, res) => {
   booking.reviewedAt = new Date();
   await booking.save();
 
-  return res.status(201).json(tour.toObject());
+  return res.status(201).json(shape(tour.toObject()));
 });
 
 toursRouter.get('/:id', async (req, res) => {
   const tour = await Tour.findOne({ id: req.params.id }).lean();
   if (!tour) return res.status(404).json({ error: 'Tour not found' });
-  res.json(tour);
+  res.json(shape(tour));
 });
 
 toursRouter.put('/:id', requireUser, async (req, res) => {
@@ -112,7 +121,7 @@ toursRouter.put('/:id', requireUser, async (req, res) => {
   tour.guide = guideFrom(req.user, tour.guide?.tourCount ?? 1);
   await tour.save();
 
-  return res.json(tour.toObject());
+  return res.json(shape(tour.toObject()));
 });
 
 toursRouter.delete('/:id', requireUser, async (req, res) => {
@@ -120,6 +129,7 @@ toursRouter.delete('/:id', requireUser, async (req, res) => {
   if (!tour) return undefined;
 
   await Tour.deleteOne({ id: tour.id });
+  await syncTourCount(req.user.id);
   return res.status(204).end();
 });
 
@@ -156,6 +166,41 @@ function editableFields(body = {}) {
     availableDates: asStringList(body.availableDates),
     maxGuests: Number(body.maxGuests) || 8,
   };
+}
+
+/// How many tours this guide actually has published, written into every one
+/// of them. Called after a tour appears or disappears.
+async function syncTourCount(ownerId) {
+  const count = await Tour.countDocuments({ ownerId });
+  await Tour.updateMany({ ownerId }, { $set: { 'guide.tourCount': count } });
+}
+
+/// What a tour looks like on the way out: the stored review keeps its date,
+/// the client gets the age that date works out to today.
+function shape(tour) {
+  if (!tour?.reviews?.length) return tour;
+  return {
+    ...tour,
+    reviews: tour.reviews.map((review) => ({
+      ...review,
+      timeAgo: review.createdAt ? ageOf(review.createdAt) : review.timeAgo,
+    })),
+  };
+}
+
+function ageOf(date) {
+  const days = Math.floor((Date.now() - new Date(date).getTime()) / 86400000);
+  if (days < 1) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 31) {
+    const weeks = Math.floor(days / 7);
+    return weeks === 1 ? 'a week ago' : `${weeks} weeks ago`;
+  }
+  const months = Math.floor(days / 30);
+  if (months < 12) return months === 1 ? 'a month ago' : `${months} months ago`;
+  const years = Math.floor(days / 365);
+  return years === 1 ? 'a year ago' : `${years} years ago`;
 }
 
 function guideFrom(user, tourCount) {

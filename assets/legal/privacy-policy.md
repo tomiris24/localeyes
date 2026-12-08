@@ -12,7 +12,13 @@ exactly what, why, who can see it, and how to get rid of it.
 ## What we keep on our server
 
 - **Your account** — name, email address and the password as a bcrypt hash.
-  We never store the password itself and cannot read it.
+  We never store the password itself and cannot read it. The address is used
+  for three things and nothing else: signing you in — including the one-time
+  code we send if you forget your password — telling your payment apart from
+  somebody else's when it arrives as a transfer, and writing to you about that
+  payment if something does not add up. We send no newsletters
+  and never pass the address to anyone else; other users of the app never see
+  it.
 - **Your preferences** — the interests you pick and the tours and people you
   bookmark.
 - **What you send to other people** — booking requests (tour, date, number of
@@ -27,7 +33,7 @@ exactly what, why, who can see it, and how to get rid of it.
 
 ## What stays on your phone only
 
-The appearance setting, the display name, and your trip notes are stored on
+The appearance setting and your trip notes are stored on
 the device and never sent to us. The session token lives in the iOS Keychain
 / Android Keystore, not in an ordinary preferences file.
 

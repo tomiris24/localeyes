@@ -43,6 +43,10 @@ class FakeServer {
   late List<Map<String, dynamic>> _locals;
   List<Map<String, dynamic>> _bookings = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _meetups = <Map<String, dynamic>>[];
+
+  /// The reset code outstanding per address. The real one mails six random
+  /// digits; this one is fixed so a test can type it.
+  final Map<String, String> _codes = <String, String>{};
   Map<String, Object?>? _planRequest;
   final List<Map<String, dynamic>> _chatLines = <Map<String, dynamic>>[];
   int _created = 0;
@@ -75,6 +79,9 @@ class FakeServer {
     required String password,
     String role = 'traveller',
   }) {
+    // Adding the same address twice would hand it a new id and detach it from
+    // everything it already owns, so an existing account is left alone.
+    if (_users.containsKey(email.toLowerCase())) return;
     _users[email.toLowerCase()] = <String, dynamic>{
       'id': 'u${_users.length + 1}',
       'name': name,
@@ -162,7 +169,7 @@ class FakeServer {
         '_id': 'm-${_meetups.length + 1}',
         'localId': path.split('/')[2],
         'travellerId': _userFor(request)?['id'],
-        'travellerName': body['travellerName'],
+        'travellerName': _userFor(request)?['name'],
         'when': body['when'],
         'meetingPlace': body['meetingPlace'],
         'message': body['message'],
@@ -311,6 +318,41 @@ class FakeServer {
     return _notFound();
   }
 
+  /// Every copy of a person's name, brought up to date after a rename.
+  void _renameEverywhere(String id, String name) {
+    _tours = _tours.map((Map<String, dynamic> tour) {
+      if (tour['ownerId'] != id) return tour;
+      final Map<String, dynamic> guide = <String, dynamic>{
+        ...(tour['guide'] as Map<String, dynamic>? ?? <String, dynamic>{}),
+        'name': name,
+      };
+      return <String, dynamic>{...tour, 'guide': guide};
+    }).toList();
+
+    _locals = _locals
+        .map(
+          (Map<String, dynamic> p) =>
+              p['ownerId'] == id ? <String, dynamic>{...p, 'name': name} : p,
+        )
+        .toList();
+
+    _bookings = _bookings
+        .map(
+          (Map<String, dynamic> b) => b['travellerId'] == id
+              ? <String, dynamic>{...b, 'travellerName': name}
+              : b,
+        )
+        .toList();
+
+    _meetups = _meetups
+        .map(
+          (Map<String, dynamic> m) => m['travellerId'] == id
+              ? <String, dynamic>{...m, 'travellerName': name}
+              : m,
+        )
+        .toList();
+  }
+
   /// The account's own records: the saved lists, the interests, the bookings
   /// and the meetups — with the same ownership rules the real server has.
   Future<http.Response> _account(http.Request request, String path) async {
@@ -351,12 +393,17 @@ class FakeServer {
     }
 
     if (request.method == 'PATCH' && path == '/me') {
+      final String? newName = body['name'] as String?;
       for (final String key in <String>['name', 'bio']) {
         if (body[key] != null) user[key] = body[key];
       }
       for (final String key in <String>['interests', 'languages']) {
         if (body[key] != null) user[key] = _strings(body[key]);
       }
+      // The server carries a new name into every record that kept a copy of
+      // the old one; the fake one does the same, or a test would pass against
+      // behaviour the real API does not have.
+      if (newName != null) _renameEverywhere(user['id'] as String, newName);
       return _json(<String, dynamic>{'user': _public(user)});
     }
 
@@ -410,7 +457,20 @@ class FakeServer {
         if (tour.isEmpty) {
           return _json(<String, String>{'error': 'No tour'}, status: 404);
         }
+        if (tour['ownerId'] != null && tour['ownerId'] == user['id']) {
+          return _json(<String, String>{
+            'error': 'This is your own tour',
+            'code': 'own_tour',
+          }, status: 403);
+        }
         final int guests = (item['guests'] as num?)?.toInt() ?? 1;
+        final int maxGuests = (tour['maxGuests'] as num?)?.toInt() ?? 8;
+        if (guests > maxGuests) {
+          return _json(<String, String>{
+            'error': 'This tour takes at most $maxGuests people',
+            'code': 'too_many_guests',
+          }, status: 400);
+        }
         final num price = tour['pricePerPerson'] as num? ?? 0;
         created.add(<String, dynamic>{
           '_id': 'b-${_bookings.length + created.length + 1}',
@@ -630,6 +690,38 @@ class FakeServer {
           'error': 'Wrong email or password',
         }, status: 401);
       }
+      return _json(_session(email));
+    }
+
+    // The reset pair, with the real server's two rules: the answer never says
+    // whether the address is registered, and a wrong or stale code gets one
+    // message whatever is wrong with it.
+    if (request.method == 'POST' && path == '/auth/forgot') {
+      final Map<String, dynamic>? user = _users[email];
+      if (user != null) _codes[email] = '424242';
+      return _json(<String, dynamic>{
+        'ok': true,
+        'message': 'If that address has an account, the code is on its way.',
+      });
+    }
+
+    if (request.method == 'POST' && path == '/auth/reset') {
+      final String password = body['password'] as String? ?? '';
+      if (password.length < 6) {
+        return _json(<String, String>{
+          'error': 'Password must be at least 6 characters',
+        }, status: 400);
+      }
+      final Map<String, dynamic>? user = _users[email];
+      if (user == null || _codes[email] == null ||
+          _codes[email] != body['code']) {
+        return _json(<String, String>{
+          'error': 'That code is wrong or has expired',
+        }, status: 400);
+      }
+      user['password'] = password;
+      // One use only.
+      _codes.remove(email);
       return _json(_session(email));
     }
 

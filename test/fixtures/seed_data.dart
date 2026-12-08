@@ -11,6 +11,7 @@ import 'package:localeyes/data/auth_api.dart';
 import 'package:localeyes/data/local_store.dart';
 import 'package:localeyes/data/localeyes_api.dart';
 import 'package:localeyes/state/auth_controller.dart';
+import 'package:localeyes/state/notes_controller.dart';
 import 'package:localeyes/state/settings_controller.dart';
 import 'package:localeyes/state/data_store.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -26,6 +27,10 @@ import 'fake_server.dart';
 /// field that changes in the seed changes in the tests too.
 class SeedData {
   SeedData._();
+
+  /// The server [installApp] put behind the app, so a test can add a second
+  /// account to it and switch between them.
+  static FakeServer? _server;
 
   static List<Object?> _list(String name) =>
       jsonDecode(File('server/seed/$name.json').readAsStringSync())
@@ -64,14 +69,22 @@ class SeedData {
     String accountName = 'Tomiris Suleimenova',
     String role = 'traveller',
   }) async {
-    // The phone's storage, as `main()` opens it before the first frame.
-    SharedPreferences.setMockInitialValues(storage);
+    // The phone's storage, as `main()` opens it before the first frame. The
+    // intro cards count as already seen unless a test asks for them: they are
+    // a first-launch screen, not something every other test should tap past.
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      LocalStore.introKey: true,
+      ...storage,
+    });
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     LocalStore.reset();
     await LocalStore.init();
     SettingsController.instance = SettingsController();
+    // The notes live on the phone, so a fresh install starts with none.
+    NotesController.instance = NotesController();
 
     final FakeServer server = FakeServer();
+    _server = server;
     // One client for both, exactly as the app runs: the token the session
     // sets is then on every request the data layer makes too.
     final ApiClient client = ApiClient(client: server.client());
@@ -92,5 +105,25 @@ class SeedData {
     AuthController.instance = auth;
 
     return store;
+  }
+
+  /// Signs in as somebody else on the same server, creating the account the
+  /// first time. Two sides of a booking are two accounts — the server refuses
+  /// a guide booking their own tour, as it should.
+  static Future<void> signInAs({
+    required String name,
+    required String email,
+    String role = 'traveller',
+  }) async {
+    final FakeServer server = _server!;
+    server.addAccount(
+      name: name,
+      email: email,
+      password: 'secret123',
+      role: role,
+    );
+    final AuthController auth = AuthController(api: AuthApi(client: ApiClient.shared));
+    await auth.signIn(email: email, password: 'secret123');
+    AuthController.instance = auth;
   }
 }

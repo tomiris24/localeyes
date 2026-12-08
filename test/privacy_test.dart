@@ -9,6 +9,7 @@ import 'package:localeyes/data/localeyes_api.dart';
 import 'package:localeyes/main.dart';
 import 'package:localeyes/screens/policy_screen.dart';
 import 'package:localeyes/state/auth_controller.dart';
+import 'package:localeyes/state/notes_controller.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
 
 import 'fixtures/seed_data.dart';
@@ -64,6 +65,21 @@ void main() {
       expect(find.text('4.9'), findsNothing);
       expect(find.text('Bookings'), findsOneWidget);
       expect(find.text('Saved'), findsOneWidget);
+    });
+  });
+
+  group('One name', () {
+    testWidgets('the profile shows the name the account was registered with', (
+      WidgetTester tester,
+    ) async {
+      await SeedData.installApp(accountName: 'Inkar Tulegen');
+      await _pumpApp(tester);
+      await _openProfile(tester);
+
+      expect(find.text('Inkar Tulegen'), findsOneWidget);
+      // The old screen kept a second name on the phone, which could differ
+      // from the one on every tour and message this account sends.
+      expect(find.text('Display name'), findsNothing);
     });
   });
 
@@ -128,6 +144,20 @@ void main() {
       expect(AuthController.instance.account, isNull);
       // The token is gone from the phone as well.
       expect(await LocalStore.readToken(), anyOf(isNull, isEmpty));
+    });
+
+    testWidgets('takes the notes kept on the phone with it', (
+      WidgetTester tester,
+    ) async {
+      await SeedData.installApp();
+      await NotesController.instance.add('Charyn on Saturday');
+      expect(NotesController.instance.notes, isNotEmpty);
+
+      await AuthController.instance.deleteAccount();
+
+      // "We delete your data" has to mean the copy on the device too.
+      expect(NotesController.instance.notes, isEmpty);
+      expect(LocalStore.notesJson, anyOf(isNull, isEmpty, '[]'));
     });
   });
 

@@ -5,6 +5,8 @@ import { AppEvent } from '../models/event.js';
 import { Booking } from '../models/booking.js';
 import { LocalPerson } from '../models/local_person.js';
 import { MeetupRequest } from '../models/meetup_request.js';
+import { Message } from '../models/message.js';
+import { PlanRequest } from '../models/plan_request.js';
 import { Tour } from '../models/tour.js';
 
 export const meRouter = Router();
@@ -44,10 +46,12 @@ meRouter.patch('/', requireUser, async (req, res) => {
   const { name, interests, bio, languages, responseTime, yearsOfExperience } =
     req.body ?? {};
 
+  let renamed = false;
   if (name !== undefined) {
     if (String(name).trim().length < 2) {
       return res.status(400).json({ error: 'Enter your full name' });
     }
+    renamed = String(name).trim() !== req.user.name;
     req.user.name = String(name).trim();
   }
   if (interests !== undefined) req.user.interests = asStringList(interests);
@@ -59,6 +63,35 @@ meRouter.patch('/', requireUser, async (req, res) => {
   }
 
   await req.user.save();
+
+  // One name, everywhere it is shown.
+  //
+  // Half a dozen collections carry a copy of it, written when the record was
+  // made: the guide block on a tour, the local profile, the name on a booking
+  // the guide reads, a meetup request, a chat line, a plan claim in the admin
+  // panel. A price copied onto a booking is the deal and must not move; a
+  // name is not part of the deal, so a rename reaches all of them.
+  if (renamed) {
+    const name = req.user.name;
+    const id = req.user.id;
+    await Promise.all([
+      Tour.updateMany({ ownerId: id }, { $set: { 'guide.name': name } }),
+      Tour.updateMany(
+        { 'reviews.authorId': id },
+        { $set: { 'reviews.$[review].author': name } },
+        { arrayFilters: [{ 'review.authorId': id }] },
+      ),
+      LocalPerson.updateMany({ ownerId: id }, { $set: { name } }),
+      Booking.updateMany({ travellerId: id }, { $set: { travellerName: name } }),
+      MeetupRequest.updateMany(
+        { travellerId: id },
+        { $set: { travellerName: name } },
+      ),
+      Message.updateMany({ fromId: id }, { $set: { fromName: name } }),
+      PlanRequest.updateMany({ userId: id }, { $set: { userName: name } }),
+    ]);
+  }
+
   return res.json({ user: req.user.toPublic() });
 });
 
@@ -113,7 +146,9 @@ meRouter.put('/local', requireUser, async (req, res) => {
   if (problem) return res.status(400).json({ error: problem });
 
   const fields = {
-    name: String(body.name).trim(),
+    // The account's name, never a second one typed into this form: a person
+    // has one name in the product and it is the one they registered with.
+    name: req.user.name,
     age: Number(body.age) || 0,
     neighbourhood: body.neighbourhood,
     oneLiner: body.oneLiner,
@@ -146,9 +181,6 @@ meRouter.put('/local', requireUser, async (req, res) => {
 });
 
 function validateLocal(body) {
-  if (!body.name || String(body.name).trim().length < 2) {
-    return 'Enter your name';
-  }
   if (!body.oneLiner || String(body.oneLiner).trim().length < 10) {
     return 'Write one sentence about yourself';
   }

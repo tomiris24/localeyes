@@ -34,7 +34,7 @@ class LocalEyesApp extends StatefulWidget {
 
 class _LocalEyesAppState extends State<LocalEyesApp> {
   final LocalEyesApi _api = LocalEyesApi();
-  final NotesController _notes = NotesController();
+  final CartBloc _cart = CartBloc();
 
   late final AppState _appState = AppState(
     onSavedChanged: (Set<String> tourIds, Set<String> localIds) => _api
@@ -63,9 +63,14 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
     if (account == null) {
       _hydratedFor = null;
       _appState.clear();
+      // What was in the cart was this person's; the next one to sign in on
+      // this phone starts with an empty one.
+      _cart.add(const ClearCartEvent());
       return;
     }
     if (account.id == _hydratedFor) return;
+    // A different account on the same phone: the same rule.
+    if (_hydratedFor != null) _cart.add(const ClearCartEvent());
 
     _hydratedFor = account.id;
     _appState.hydrate(account);
@@ -83,7 +88,7 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
   void dispose() {
     AuthController.instance.removeListener(_onAccountChanged);
     _appState.dispose();
-    _notes.dispose();
+    _cart.close();
     super.dispose();
   }
 
@@ -93,7 +98,7 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
     // ChangeNotifier behind `provider`.
     return MultiBlocProvider(
       providers: [
-        BlocProvider<CartBloc>(create: (BuildContext context) => CartBloc()),
+        BlocProvider<CartBloc>.value(value: _cart),
         BlocProvider<AuthCubit>(create: (BuildContext context) => AuthCubit()),
       ],
       child: ChangeNotifierProvider<DataStore>.value(
@@ -101,7 +106,7 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
         child: ChangeNotifierProvider<AuthController>.value(
           value: AuthController.instance,
           child: ChangeNotifierProvider<NotesController>.value(
-            value: _notes,
+            value: NotesController.instance,
             child: ChangeNotifierProvider<SettingsController>.value(
               value: SettingsController.instance,
               child: AppScope(

@@ -191,7 +191,7 @@ adminRouter.get('/panel', async (req, res) => {
       const expired = paid && u.planUntil && new Date(u.planUntil) <= now;
       return `<tr>
         <td>${esc(u.name)}</td>
-        <td>${esc(u.email)}</td>
+        <td><a href="mailto:${esc(u.email)}">${esc(u.email)}</a></td>
         <td>${esc(u.role)}</td>
         <td class="${!paid ? '' : expired ? 'expired' : 'paid'}">${esc(u.plan ?? 'free')}${
           expired ? ' (expired)' : ''
@@ -231,9 +231,16 @@ adminRouter.get('/panel', async (req, res) => {
                <button type="submit">Approve</button>
              </form>`
           : esc(r.proof ?? '');
+      // Matching a transfer usually ends in a question, so the address is a
+      // written reply rather than a string to copy out by hand.
+      const subject = encodeURIComponent(`LocalEyes — your ${r.plan} tier`);
+      const body = encodeURIComponent(
+        `Hello ${r.userName ?? ''},\n\n` +
+          `About your ${r.plan} payment: `,
+      );
       return `<tr>
         <td>${esc(r.userName ?? '')}</td>
-        <td>${esc(r.userEmail ?? '')}</td>
+        <td><a href="mailto:${esc(r.userEmail ?? '')}?subject=${subject}&amp;body=${body}">${esc(r.userEmail ?? '')}</a></td>
         <td>${esc(r.plan)}</td>
         <td>${esc(r.note ?? '')}</td>
         <td>${esc(r.status)}</td>

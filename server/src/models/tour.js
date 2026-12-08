@@ -37,13 +37,20 @@ const guideSchema = new Schema(
 
 const reviewSchema = new Schema(
   {
+    /// Who wrote it, so a rename can reach the name shown above the text.
+    /// Reviews written before this field exists keep the name they were
+    /// written under.
+    authorId: { type: String, index: true },
     author: String,
     country: String,
     rating: Number,
+    // Kept for the reviews that were seeded with a phrase instead of a date;
+    // anything written through the API carries `createdAt` and the age is
+    // computed when the tour is read, so "just now" cannot stay true forever.
     timeAgo: String,
     text: String,
   },
-  { _id: false },
+  { _id: false, timestamps: { createdAt: true, updatedAt: false } },
 );
 
 const tourSchema = new Schema(

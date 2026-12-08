@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../data/analytics.dart';
+import '../data/local_store.dart';
 import '../state/data_store.dart';
 import 'home_shell.dart';
+import 'intro_screen.dart';
 
 /// The first thing the app does: ask the server for its data.
 ///
@@ -21,6 +23,10 @@ class StartupGate extends StatefulWidget {
 }
 
 class _StartupGateState extends State<StartupGate> {
+  /// Shown once per phone, before the feed. Read here rather than watched:
+  /// the flag only changes when the person taps through the cards.
+  bool _introDone = LocalStore.introSeen;
+
   @override
   void initState() {
     super.initState();
@@ -40,7 +46,9 @@ class _StartupGateState extends State<StartupGate> {
     final DataStore store = context.watch<DataStore>();
 
     return switch (store.status) {
-      DataStatus.ready => const HomeShell(),
+      DataStatus.ready => _introDone
+          ? const HomeShell()
+          : IntroScreen(onDone: () => setState(() => _introDone = true)),
       DataStatus.failed => _ConnectionFailed(
         message: store.error ?? 'Something went wrong.',
         onRetry: store.load,

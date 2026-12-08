@@ -49,12 +49,22 @@ class AppBottomNav extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: 64,
-          child: Row(
-            children: <Widget>[
-              for (int i = 0; i < half; i++) _tab(i),
-              _CentreAction(onPressed: onCreate),
-              for (int i = half; i < destinations.length; i++) _tab(i),
-            ],
+          // The bar spans the window, but its icons line up with the content
+          // above them: on a desktop window a full-width row of four icons
+          // under a centred column looks like two different pages.
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: Row(
+                children: <Widget>[
+                  for (int i = 0; i < half; i++) _tab(i),
+                  _CentreAction(onPressed: onCreate),
+                  for (int i = half; i < destinations.length; i++) _tab(i),
+                ],
+              ),
+            ),
           ),
         ),
       ),

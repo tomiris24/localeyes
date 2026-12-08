@@ -102,6 +102,13 @@ void main() {
       await tester.pumpWidget(const LocalEyesApp());
       await tester.pumpAndSettle();
 
+      // The feed is long enough that the first card starts below the fold.
+      for (int i = 0;
+          i < 20 && find.byType(TourCard).evaluate().isEmpty;
+          i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
       final Finder card = find.byType(TourCard).first;
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();

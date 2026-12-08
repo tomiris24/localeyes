@@ -7,6 +7,7 @@ import '../core/app_theme.dart';
 import '../models/account.dart';
 import '../state/auth_controller.dart';
 import '../widgets/brand_mark.dart';
+import 'forgot_password_sheet.dart';
 import 'policy_screen.dart';
 
 /// Which form the screen is showing.
@@ -434,6 +435,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 _primaryButton(context, state),
+                if (!_isRegister) _forgotLine(context),
                 const SizedBox(height: AppSpacing.lg),
                 _divider(context),
                 const SizedBox(height: AppSpacing.lg),
@@ -447,6 +449,24 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Only on the sign-in side: there is nothing to recover before an account
+  /// exists.
+  Widget _forgotLine(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: TextButton(
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (BuildContext sheetContext) =>
+              ForgotPasswordSheet(email: _emailController.text.trim()),
+        ),
+        child: const Text('Forgot password?'),
       ),
     );
   }
