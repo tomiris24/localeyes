@@ -29,6 +29,17 @@ Future<void> _pumpApp(WidgetTester tester) async {
 Future<void> _scrollTo(WidgetTester tester, Finder target) => tester
     .scrollUntilVisible(target, 200, scrollable: find.byType(Scrollable).first);
 
+/// The delete row sits at the end of the page, where the bottom bar can
+/// cover it: scrolling it into view is not enough to tap it.
+Future<void> _tapDelete(WidgetTester tester) async {
+  final Finder row = find.text('Delete my account');
+  await _scrollTo(tester, row);
+  await tester.drag(find.byType(Scrollable).first, const Offset(0, -140));
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openProfile(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
@@ -125,9 +136,7 @@ void main() {
       await _pumpApp(tester);
       await _openProfile(tester);
 
-      await _scrollTo(tester, find.text('Delete my account'));
-      await tester.tap(find.text('Delete my account'));
-      await tester.pumpAndSettle();
+      await _tapDelete(tester);
       expect(find.text('Delete your account?'), findsOneWidget);
 
       // Saying no changes nothing.
@@ -135,8 +144,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(AuthController.instance.status, AuthStatus.signedIn);
 
-      await tester.tap(find.text('Delete my account'));
-      await tester.pumpAndSettle();
+      await _tapDelete(tester);
       await tester.tap(find.text('Delete everything'));
       await tester.pumpAndSettle();
 

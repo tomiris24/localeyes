@@ -48,6 +48,10 @@ class FakeServer {
   /// digits; this one is fixed so a test can type it.
   final Map<String, String> _codes = <String, String>{};
   Map<String, Object?>? _planRequest;
+
+  /// What the account has written about the app, newest first — the real
+  /// `feedback` collection, in a list.
+  final List<Map<String, dynamic>> _feedback = <Map<String, dynamic>>[];
   final List<Map<String, dynamic>> _chatLines = <Map<String, dynamic>>[];
   int _created = 0;
 
@@ -106,6 +110,7 @@ class FakeServer {
     }
     if (path.startsWith('/chats')) return _chats(request, path);
     if (path.startsWith('/plans')) return _plans(request, path);
+    if (path.startsWith('/feedback')) return _feedbackRoute(request, path);
     if (path == '/events') {
       return _json(<String, bool>{'ok': true}, status: 201);
     }
@@ -769,6 +774,34 @@ class FakeServer {
   /// The tiers, and a guide's claim to have paid for one. Mirrors
   /// `server/src/routes/plans.js`: a claim is only ever recorded, never
   /// granted — the plan on the account does not move.
+  /// What the account says about the app itself.
+  Future<http.Response> _feedbackRoute(http.Request request, String path) async {
+    if (request.method == 'GET' && path == '/feedback/mine') {
+      return _json(_feedback);
+    }
+
+    if (request.method == 'POST' && path == '/feedback') {
+      final Map<String, dynamic> body =
+          jsonDecode(request.body) as Map<String, dynamic>;
+      final String text = (body['text'] as String? ?? '').trim();
+      if (text.length < 2) {
+        return _json(<String, Object?>{
+          'error': 'Write a sentence first',
+        }, status: 400);
+      }
+      final Map<String, dynamic> entry = <String, dynamic>{
+        'id': 'fb-${_feedback.length + 1}',
+        'rating': body['rating'],
+        'text': text,
+        'createdAt': DateTime.now().toIso8601String(),
+      };
+      _feedback.insert(0, entry);
+      return _json(entry, status: 201);
+    }
+
+    return _notFound();
+  }
+
   Future<http.Response> _plans(http.Request request, String path) async {
     if (request.method == 'GET' && path == '/plans') {
       return _json(<String, Object?>{

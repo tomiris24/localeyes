@@ -204,19 +204,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _socialNotReady(String provider) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            '$provider sign-in is not connected yet — create the account with '
-            'an email for now.',
-          ),
-        ),
-      );
-  }
-
   void _openPolicy() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (BuildContext context) => const PolicyScreen(),
@@ -436,10 +423,6 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 _primaryButton(context, state),
                 if (!_isRegister) _forgotLine(context),
-                const SizedBox(height: AppSpacing.lg),
-                _divider(context),
-                const SizedBox(height: AppSpacing.lg),
-                _socialButtons(context),
                 const SizedBox(height: AppSpacing.lg),
                 if (_isRegister) _consentLine(context),
                 const Spacer(),
@@ -685,78 +668,6 @@ class _AuthScreenState extends State<AuthScreen> {
                   const Icon(Icons.arrow_forward_rounded, size: 19),
                 ],
               ),
-      ),
-    );
-  }
-
-  Widget _divider(BuildContext context) {
-    final Widget line = Expanded(
-      child: Divider(color: context.palette.line, thickness: 1),
-    );
-    return Row(
-      children: <Widget>[
-        line,
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text(
-            'or continue with',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12.5,
-              color: context.palette.inkMuted,
-            ),
-          ),
-        ),
-        line,
-      ],
-    );
-  }
-
-  /// Google and Apple, honestly: the buttons are here because the product
-  /// will have them, and they say so rather than pretending to work.
-  Widget _socialButtons(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        _socialButton(
-          context,
-          const Text(
-            'G',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          'Google',
-        ),
-        const SizedBox(width: AppSpacing.lg),
-        // The Apple logo is a glyph of the system font only, so the Material
-        // icon is what renders in the app's own typeface.
-        _socialButton(context, const Icon(Icons.apple, size: 24), 'Apple'),
-      ],
-    );
-  }
-
-  Widget _socialButton(BuildContext context, Widget mark, String provider) {
-    return GestureDetector(
-      onTap: () => _socialNotReady(provider),
-      child: Container(
-        width: 62,
-        height: 52,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: context.palette.surface,
-          borderRadius: AppRadius.pillAll,
-          border: Border.all(color: context.palette.line),
-        ),
-        child: IconTheme(
-          data: IconThemeData(color: context.palette.ink),
-          child: DefaultTextStyle(
-            style: TextStyle(color: context.palette.ink),
-            child: mark,
-          ),
-        ),
       ),
     );
   }

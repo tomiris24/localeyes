@@ -501,17 +501,6 @@ class ProfileScreen extends StatelessWidget {
                 _NameCard(name: account.name),
                 const SizedBox(height: AppSpacing.sm),
               ],
-              const _MenuTile(
-                icon: Icons.credit_card_rounded,
-                title: 'Payment methods',
-                subtitle: 'Deposit 20%, the rest after the tour',
-              ),
-              const _MenuTile(
-                icon: Icons.translate_rounded,
-                title: 'App language',
-                subtitle: 'English',
-              ),
-              const SizedBox(height: AppSpacing.md),
               // Anyone can switch sides. A traveller who liked the city is the
               // most likely person to sign up as a local back home.
               ElevatedButton.icon(
@@ -627,7 +616,8 @@ class _MenuTile extends StatelessWidget {
               ],
             ),
           ),
-          Icon(Icons.chevron_right_rounded, color: context.palette.inkMuted),
+          if (onTap != null)
+            Icon(Icons.chevron_right_rounded, color: context.palette.inkMuted),
         ],
       ),
     );

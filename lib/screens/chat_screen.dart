@@ -8,6 +8,7 @@ import '../data/localeyes_api.dart';
 import '../models/message.dart';
 import '../state/auth_controller.dart';
 import '../widgets/avatar_circle.dart';
+import 'app_feedback_screen.dart';
 
 /// One conversation: the traveller and the person running the tour, or the
 /// local they asked to meet.
@@ -300,9 +301,6 @@ class _ChatsScreenState extends State<ChatsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<ChatThread>? threads = _threads;
-    final TextTheme text = Theme.of(context).textTheme;
-
     return Scaffold(
       appBar: AppBar(
         titleSpacing: AppSpacing.lg,
@@ -311,7 +309,23 @@ class _ChatsScreenState extends State<ChatsScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: switch ((threads, _error)) {
+          child: Column(
+            children: <Widget>[
+              const _FeedbackTile(),
+              const Divider(height: 1),
+              Expanded(child: _list(context)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context) {
+    final List<ChatThread>? threads = _threads;
+    final TextTheme text = Theme.of(context).textTheme;
+
+    return switch ((threads, _error)) {
             (_, final String message?) => _Centred(text: message),
             (null, _) => const Center(child: CircularProgressIndicator()),
             (final List<ChatThread> list, _) when list.isEmpty =>
@@ -366,10 +380,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                 },
               ),
             ),
-          },
-        ),
-      ),
-    );
+          };
   }
 
   static String _initials(String name) {
@@ -377,5 +388,36 @@ class _ChatsScreenState extends State<ChatsScreen> {
     if (parts.isEmpty || parts.first.isEmpty) return '?';
     if (parts.length < 2) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  }
+}
+
+/// The way into app feedback, kept here because "a message to the team" is
+/// what it is — and Messages is where somebody looks for it.
+class _FeedbackTile extends StatelessWidget {
+  const _FeedbackTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: context.palette.brandDeep,
+        child: const Icon(Icons.favorite_rounded, size: 18, color: Colors.white),
+      ),
+      title: Text('LocalEyes team', style: text.titleSmall),
+      subtitle: Text(
+        'Tell us what you think of the app',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: text.bodySmall,
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (BuildContext context) => const AppFeedbackScreen(),
+        ),
+      ),
+    );
   }
 }

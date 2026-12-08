@@ -170,7 +170,6 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
             isSaved: isSaved,
             onToggleSaved: _toggleSaved,
             height: coverHeight,
-            onShare: () => _showMessage('Sharing is coming in Milestone 2'),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -223,8 +222,6 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                           420.0,
                         ),
                         borderRadius: AppRadius.cardAll,
-                        onShare: () =>
-                            _showMessage('Sharing is coming in Milestone 2'),
                       ),
                       const SizedBox(height: AppSpacing.xl),
                       ..._sideColumn(context),

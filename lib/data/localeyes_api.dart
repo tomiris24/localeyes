@@ -1,4 +1,5 @@
 import '../models/account.dart';
+import '../models/app_feedback.dart';
 import '../models/json.dart';
 import '../models/booking.dart';
 import '../models/catalog_item.dart';
@@ -283,6 +284,26 @@ class LocalEyesApi {
       body: <String, Object?>{'plan': plan.name, 'note': note},
     ),
   );
+
+  /// "Here is what I think of the app." Goes to the admin page, not to a
+  /// guide: this is about LocalEyes itself.
+  Future<AppFeedback> sendAppFeedback({
+    required String text,
+    int? rating,
+  }) async => AppFeedback.fromJson(
+    await _client.post(
+      '/feedback',
+      body: <String, Object?>{'text': text, 'rating': rating},
+    ),
+  );
+
+  /// Everything this account has already written about the app, newest first.
+  Future<List<AppFeedback>> fetchMyAppFeedback() async {
+    final List<Map<String, dynamic>> body = await _client.getList(
+      '/feedback/mine',
+    );
+    return body.map(AppFeedback.fromJson).toList();
+  }
 
   /// The last request this account made, or null if it never made one.
   Future<PlanRequest?> fetchMyPlanRequest() async {
