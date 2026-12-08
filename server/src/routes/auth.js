@@ -96,7 +96,9 @@ authRouter.post('/forgot', async (req, res) => {
   });
 
   // We never mail a password — only a code that buys the right to choose one.
-  await sendMail({
+  // Not awaited: an SMTP server that hangs must not hold up the answer, which
+  // says nothing about the address anyway. Failures are logged by the mailer.
+  sendMail({
     to: email,
     subject: 'Your LocalEyes reset code',
     text:
@@ -106,7 +108,7 @@ authRouter.post('/forgot', async (req, res) => {
       'Type it in the app and choose a new password. If you did not ask for ' +
       'this, ignore this message — nothing has changed on your account.\n\n' +
       'LocalEyes',
-  });
+  }).catch((error) => console.error(`[mail] reset code: ${error.message}`));
 
   return res.json(answer);
 });
