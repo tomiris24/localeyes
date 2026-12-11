@@ -4,11 +4,12 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/product.dart';
+import 'mock_backend.dart';
 
 /// A request that did not end with a usable list of products.
 ///
-/// Carries a message that is already written for the screen, so the UI never
-/// has to translate a dropped connection into English itself.
+/// Carries a message already written for the screen, so the UI never has to
+/// turn a failure into English itself.
 class StoreException implements Exception {
   const StoreException(this.message);
 
@@ -18,67 +19,57 @@ class StoreException implements Exception {
   String toString() => message;
 }
 
-/// Thin client over the Fake Store REST API.
+/// The gear catalogue — the one list in the app that is fetched over HTTP.
+///
+/// It asks the public Fake Store API, and falls back to the copy that ships
+/// in `assets/mock/products.json` when the phone has no connection, so a demo
+/// never depends on the room's Wi-Fi.
 class StoreApi {
-  StoreApi({http.Client? client}) : _client = client ?? http.Client();
-
-  final http.Client _client;
+  StoreApi({MockBackend? backend, http.Client? client})
+    : _db = backend ?? MockBackend.instance,
+      _client = client ?? http.Client();
 
   static final Uri _productsUrl = Uri.parse(
     'https://fakestoreapi.com/products',
   );
 
-  /// How long we wait before deciding the network is not coming back. Without
-  /// it a dead connection leaves the spinner turning forever.
+  /// How long we wait before falling back. Without it a dead connection would
+  /// leave the spinner turning.
   static const Duration _timeout = Duration(seconds: 10);
 
+  /// Set to true to show the error state with its Retry button on demand.
+  static bool failNext = false;
+
+  final MockBackend _db;
+  final http.Client _client;
+
   Future<List<Product>> fetchProducts() async {
-    final http.Response response;
-    try {
-      response = await _client.get(_productsUrl).timeout(_timeout);
-    } on TimeoutException {
-      throw const StoreException(
-        'The store took longer than 10 seconds to answer. '
-        'Check your connection and try again.',
-      );
-    } on http.ClientException {
+    if (failNext) {
+      failNext = false;
       throw const StoreException(
         "Couldn't reach the store. Check your connection and retry.",
       );
     }
 
-    switch (response.statusCode) {
-      case 200:
-        break;
-      case 404:
-        throw const StoreException(
-          'The store catalogue is no longer at this address (404).',
-        );
-      case >= 500:
-        throw StoreException(
-          'The store is having trouble right now (${response.statusCode}). '
-          'Try again in a moment.',
-        );
-      default:
-        throw StoreException(
-          'The store answered with ${response.statusCode}, which we cannot use.',
-        );
+    try {
+      final http.Response response = await _client
+          .get(_productsUrl)
+          .timeout(_timeout);
+      if (response.statusCode == 200) {
+        final Object? decoded = jsonDecode(response.body);
+        if (decoded is List) {
+          return decoded
+              .whereType<Map<String, dynamic>>()
+              .map(Product.fromJson)
+              .toList();
+        }
+      }
+    } on Object {
+      // Offline, a timeout, or a shape we did not expect: the bundled copy
+      // below is a better answer than an empty screen.
     }
 
-    try {
-      final Object? decoded = jsonDecode(response.body);
-      if (decoded is! List) {
-        throw const StoreException('The store sent something unexpected.');
-      }
-      return decoded
-          .whereType<Map<String, dynamic>>()
-          .map(Product.fromJson)
-          .toList();
-    } on FormatException {
-      throw const StoreException(
-        'The store sent a response we could not read.',
-      );
-    }
+    return (await _db.fetchProducts()).map(Product.fromJson).toList();
   }
 
   void dispose() => _client.close();

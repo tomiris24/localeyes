@@ -1,8 +1,9 @@
 import '../models/account.dart';
-import 'api_client.dart';
+import 'mock_backend.dart';
 
-/// What the server answers a sign-in or a sign-up with: the account and the
-/// token every later request carries.
+/// What a sign-in or a sign-up answers with: the account, and the token every
+/// later call carries. In this build the token is simply the account id —
+/// there is no server to sign anything.
 class Session {
   const Session({required this.account, required this.token});
 
@@ -12,9 +13,9 @@ class Session {
 
 /// Accounts: register, sign in, and "is this token still good?".
 class AuthApi {
-  AuthApi({ApiClient? client}) : _client = client ?? ApiClient.shared;
+  AuthApi({MockBackend? backend}) : _db = backend ?? MockBackend.instance;
 
-  final ApiClient _client;
+  final MockBackend _db;
 
   Future<Session> register({
     required String name,
@@ -22,42 +23,25 @@ class AuthApi {
     required String password,
     required UserRole role,
   }) async => _session(
-    await _client.post(
-      '/auth/register',
-      body: <String, Object?>{
-        'name': name,
-        'email': email,
-        'password': password,
-        'role': role.name,
-        // The ticked box, recorded with a timestamp on the server: this is
-        // the record of informed consent the law asks for.
-        'acceptedTerms': true,
-      },
+    await _db.register(
+      name: name,
+      email: email,
+      password: password,
+      role: role.name,
     ),
   );
 
   Future<Session> signIn({
     required String email,
     required String password,
-  }) async => _session(
-    await _client.post(
-      '/auth/login',
-      body: <String, Object?>{'email': email, 'password': password},
-    ),
-  );
+  }) async => _session(await _db.signIn(email: email, password: password));
 
-  /// "I forgot my password": asks the server to mail a one-time code.
-  ///
-  /// The answer never says whether the address has an account — that would
-  /// turn this into a way of listing who is registered — so the app shows the
-  /// same message either way.
+  /// "I forgot my password". A real backend mails the code and says nothing
+  /// about whether the address has an account; this one has no post office,
+  /// so it shows the code instead.
   Future<String> forgotPassword({required String email}) async {
-    final Map<String, dynamic> body = await _client.post(
-      '/auth/forgot',
-      body: <String, Object?>{'email': email},
-    );
-    return body['message'] as String? ??
-        'If that address has an account, the code is on its way.';
+    final String code = await _db.forgotPassword(email);
+    return 'Demo build: your one-time code is $code.';
   }
 
   /// The code and the new password. Comes back signed in, because by then
@@ -67,41 +51,17 @@ class AuthApi {
     required String code,
     required String password,
   }) async => _session(
-    await _client.post(
-      '/auth/reset',
-      body: <String, Object?>{
-        'email': email,
-        'code': code,
-        'password': password,
-      },
-    ),
+    await _db.resetPassword(email: email, code: code, password: password),
   );
 
-  /// The token the app kept from last time, checked against the server.
-  Future<Account> me(String token) async {
-    final String? previous = _client.authToken;
-    _client.authToken = token;
-    try {
-      final Map<String, dynamic> body = await _client.getObject('/auth/me');
-      return Account.fromJson(
-        body['user'] as Map<String, dynamic>? ?? const <String, dynamic>{},
-      );
-    } on ApiException {
-      _client.authToken = previous;
-      rethrow;
-    }
-  }
+  /// The token the app kept from last time.
+  Future<Account> me(String token) async =>
+      Account.fromJson(await _db.accountForToken(token));
 
-  Session _session(Map<String, dynamic> body) {
-    final Session session = Session(
-      account: Account.fromJson(
-        body['user'] as Map<String, dynamic>? ?? const <String, dynamic>{},
-      ),
-      token: body['token'] as String? ?? '',
-    );
-    _client.authToken = session.token;
-    return session;
-  }
+  Session _session(Map<String, dynamic> body) => Session(
+    account: Account.fromJson(body),
+    token: body['id'] as String? ?? '',
+  );
 
-  void forgetToken() => _client.authToken = null;
+  void forgetToken() => _db.signOut();
 }

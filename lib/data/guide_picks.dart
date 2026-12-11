@@ -1,7 +1,7 @@
 import '../models/guide.dart';
 import '../models/product.dart';
 import '../models/tour.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 
 /// Why a piece of kit is in the app at all: a guide suggested it for one of
 /// their tours.

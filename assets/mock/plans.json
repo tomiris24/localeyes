@@ -1,0 +1,48 @@
+{
+  "plans": [
+    {
+      "id": "free",
+      "name": "Listed",
+      "price": 0,
+      "currency": "USD",
+      "takeRate": 15,
+      "summary": "For a guide trying the platform. No fixed cost, no risk.",
+      "features": [
+        "Publish and manage your own tours",
+        "Bookings, reviews and chat",
+        "15% of each confirmed booking"
+      ]
+    },
+    {
+      "id": "pro",
+      "name": "Pro",
+      "price": 19,
+      "currency": "USD",
+      "takeRate": 10,
+      "summary": "Pays for itself at six bookings a month.",
+      "features": [
+        "Everything in Listed",
+        "Priority in the feed",
+        "Identity verification",
+        "Calendar analytics",
+        "10% of each confirmed booking"
+      ]
+    },
+    {
+      "id": "studio",
+      "name": "Studio",
+      "price": 49,
+      "currency": "USD",
+      "takeRate": 7,
+      "summary": "For a small team of guides with corporate groups.",
+      "features": [
+        "Everything in Pro",
+        "Several guide profiles",
+        "Featured placement",
+        "Exports and invoicing",
+        "7% of each confirmed booking"
+      ]
+    }
+  ],
+  "paymentInstructions": "Kaspi transfer to the number on the LocalEyes payments page, with your account email in the note. A tier is opened by hand within a day — card payments need a registered business, so the money moves outside the app for now."
+}

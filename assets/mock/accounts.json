@@ -1,0 +1,30 @@
+[
+  {
+    "id": "demo-traveller",
+    "name": "Aruzhan Tulegen",
+    "email": "demo@localeyes.kz",
+    "password": "123456",
+    "role": "traveller",
+    "interests": ["Coffee", "Mountains", "Photography"],
+    "savedTourIds": ["t1", "t3"],
+    "savedLocalIds": ["l1"],
+    "plan": "free",
+    "bio": "",
+    "languages": ["EN", "RU"],
+    "memberSince": "2026-09-14T09:00:00.000Z"
+  },
+  {
+    "id": "demo-guide",
+    "name": "Dias Mukhamedov",
+    "email": "guide@localeyes.kz",
+    "password": "123456",
+    "role": "guide",
+    "interests": ["Mountains"],
+    "savedTourIds": [],
+    "savedLocalIds": [],
+    "plan": "free",
+    "bio": "Hiking in the Zailiysky Alatau since school. Small groups, honest pace.",
+    "languages": ["EN", "RU", "KZ"],
+    "memberSince": "2026-05-02T09:00:00.000Z"
+  }
+]

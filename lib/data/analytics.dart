@@ -1,28 +1,18 @@
-import 'api_client.dart';
-import 'localeyes_api.dart';
+import 'package:flutter/foundation.dart';
 
-/// What happened in the app, reported to our own server.
+/// What happened in the app, as one line in the debug console.
 ///
-/// Deliberately thin: an event name and a couple of short labels. No message
-/// text, no email, nothing that identifies a person on its own — the account
-/// id the server attaches is enough to count people, and it is deleted with
-/// the account. There is no third-party analytics SDK in this app.
-///
-/// Reporting never blocks a screen and never shows an error: a funnel is not
-/// worth interrupting somebody's booking for.
+/// Deliberately thin: an event name and a couple of short labels, nothing
+/// that identifies a person. There is no analytics SDK in this app and
+/// nothing leaves the phone — the funnel is here to be read during a demo.
 class Analytics {
   Analytics._();
 
-  static LocalEyesApi api = LocalEyesApi();
-
-  /// Turned off in tests that do not care, so a missing server cannot slow a
-  /// case down.
+  /// Turned off in tests that do not care about the console.
   static bool enabled = true;
 
   static void track(String name, [Map<String, String> props = const {}]) {
     if (!enabled) return;
-    api.trackEvent(name, props).catchError((Object error) {
-      if (error is! ApiException) throw error;
-    });
+    debugPrint('analytics: $name ${props.isEmpty ? '' : props}');
   }
 }

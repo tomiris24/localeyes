@@ -26,6 +26,9 @@ class LocalStore {
   /// The notes list, as one JSON string.
   static const String notesKey = 'trip_notes';
 
+  /// What is in the cart, as one JSON string.
+  static const String cartKey = 'cart_items';
+
   /// Whether the three intro cards have been seen on this phone.
   static const String introKey = 'intro_seen';
 
@@ -114,6 +117,13 @@ class LocalStore {
 
   static Future<void> setIntroSeen() => prefs.setBool(introKey, true);
 
+  // --- Cart ---------------------------------------------------------------
+
+  static String? get cartJson => prefs.getString(cartKey);
+
+  static Future<void> setCartJson(String value) =>
+      prefs.setString(cartKey, value);
+
   // --- Notes --------------------------------------------------------------
 
   static String? get notesJson => prefs.getString(notesKey);
@@ -127,5 +137,6 @@ class LocalStore {
   static Future<void> clearPersonalData() async {
     await prefs.remove(notesKey);
     await prefs.remove(nameKey);
+    await prefs.remove(cartKey);
   }
 }
