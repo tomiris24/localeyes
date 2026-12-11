@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:localeyes/core/app_theme.dart';
-import 'package:localeyes/data/analytics.dart';
-import 'package:localeyes/data/api_client.dart';
 import 'package:localeyes/data/local_store.dart';
-import 'package:localeyes/data/localeyes_api.dart';
 import 'package:localeyes/main.dart';
 import 'package:localeyes/screens/policy_screen.dart';
-import 'package:localeyes/state/auth_controller.dart';
-import 'package:localeyes/state/notes_controller.dart';
+import 'package:localeyes/providers/auth_controller.dart';
+import 'package:localeyes/providers/notes_controller.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
 
 import 'fixtures/seed_data.dart';
@@ -105,6 +102,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Privacy Policy'), findsOneWidget);
+
+      await _scrollTo(tester, find.text('What we keep on our server'));
       expect(find.text('What we keep on our server'), findsOneWidget);
 
       await _scrollTo(tester, find.text('Your rights, and how to use them'));
@@ -166,29 +165,6 @@ void main() {
       // "We delete your data" has to mean the copy on the device too.
       expect(NotesController.instance.notes, isEmpty);
       expect(LocalStore.notesJson, anyOf(isNull, isEmpty, '[]'));
-    });
-  });
-
-  group('Analytics', () {
-    test('reports an event without blocking or throwing', () async {
-      await SeedData.installApp();
-
-      // Goes through the same client the app uses.
-      await LocalEyesApi().trackEvent('tour_viewed', <String, String>{
-        'category': 'Food',
-      });
-    });
-
-    test('a server that is not there is not an error for the caller', () async {
-      await SeedData.installApp();
-      Analytics.api = LocalEyesApi(
-        client: ApiClient(baseUrl: 'http://127.0.0.1:1/api'),
-      );
-      addTearDown(() => Analytics.api = LocalEyesApi());
-
-      // Nothing is awaited and nothing is thrown: the funnel never interrupts
-      // whatever the traveller was doing.
-      Analytics.track('tour_viewed');
     });
   });
 }

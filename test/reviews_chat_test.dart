@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:localeyes/core/app_theme.dart';
-import 'package:localeyes/data/api_client.dart';
+import 'package:localeyes/data/mock_backend.dart';
 import 'package:localeyes/data/localeyes_api.dart';
 import 'package:localeyes/models/booking.dart';
 import 'package:localeyes/models/message.dart';
@@ -11,9 +11,8 @@ import 'package:localeyes/models/review.dart';
 import 'package:localeyes/models/tour.dart';
 import 'package:localeyes/screens/bookings_screen.dart';
 import 'package:localeyes/screens/chat_screen.dart';
-import 'package:localeyes/state/auth_controller.dart';
-import 'package:localeyes/state/data_store.dart';
-import 'package:localeyes/widgets/tour_photo.dart';
+import 'package:localeyes/providers/auth_controller.dart';
+import 'package:localeyes/providers/data_store.dart';
 
 import 'fixtures/seed_data.dart';
 
@@ -239,32 +238,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(await LocalEyesApi().fetchMessages('u2'), isEmpty);
-    });
-  });
-
-  group('A tour photograph', () {
-    test('uploaded by a guide comes back as a path on our server', () async {
-      await SeedData.installApp(accountName: 'Dias M.', role: 'guide');
-
-      final String path = await LocalEyesApi().uploadPhoto(
-        base64Data: 'aGVsbG8=',
-        contentType: 'image/png',
-      );
-      expect(path, startsWith('/uploads/'));
-    });
-
-    test('a stored path is resolved against the API host', () {
-      ApiClient.shared = ApiClient(baseUrl: 'http://localhost:3000/api');
-
-      expect(
-        TourPhoto.urlFor('/uploads/a.png'),
-        'http://localhost:3000/uploads/a.png',
-      );
-      // An asset that ships with the app is left alone.
-      expect(
-        TourPhoto.urlFor('assets/images/kolsai.jpg'),
-        'assets/images/kolsai.jpg',
-      );
     });
   });
 }

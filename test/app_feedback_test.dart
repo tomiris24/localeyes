@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 
-import 'package:localeyes/bloc/auth/auth_cubit.dart';
-import 'package:localeyes/data/api_client.dart';
-import 'package:localeyes/data/auth_api.dart';
 import 'package:localeyes/main.dart';
 import 'package:localeyes/screens/app_feedback_screen.dart';
 import 'package:localeyes/screens/auth_screen.dart';
-import 'package:localeyes/state/auth_controller.dart';
+import 'package:localeyes/providers/auth_controller.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
 
 import 'fixtures/seed_data.dart';
@@ -106,9 +102,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await SeedData.installApp(accountName: 'Madina T.');
-      final AuthController auth = AuthController(
-        api: AuthApi(client: ApiClient.shared),
-      );
+      final AuthController auth = AuthController.instance;
 
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(390, 844);
@@ -117,10 +111,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<AuthController>.value(
           value: auth,
-          child: BlocProvider<AuthCubit>(
-            create: (BuildContext context) => AuthCubit(session: auth),
-            child: const MaterialApp(home: AuthScreen()),
-          ),
+          child: const MaterialApp(home: AuthScreen()),
         ),
       );
       await tester.pumpAndSettle();

@@ -8,11 +8,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:localeyes/core/app_theme.dart';
 import 'package:localeyes/data/local_store.dart';
+import 'package:localeyes/data/localeyes_api.dart';
+import 'package:localeyes/data/mock_backend.dart';
 import 'package:localeyes/main.dart';
+import 'package:localeyes/models/cart_item.dart';
+import 'package:localeyes/models/tour.dart';
 import 'package:localeyes/models/note_item.dart';
 import 'package:localeyes/screens/trip_notes_screen.dart';
-import 'package:localeyes/state/notes_controller.dart';
-import 'package:localeyes/state/settings_controller.dart';
+import 'package:localeyes/providers/auth_controller.dart';
+import 'package:localeyes/providers/cart_controller.dart';
+import 'package:localeyes/providers/data_store.dart';
+import 'package:localeyes/providers/notes_controller.dart';
+import 'package:localeyes/providers/settings_controller.dart';
 
 import 'fixtures/seed_data.dart';
 
@@ -240,6 +247,41 @@ void main() {
       expect(NotesController().notes.single.title, 'Book the Kolsai transfer');
 
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('Kill the app and open it again', () {
+    testWidgets('the session, the cart, the bookmarks and the theme survive', (
+      WidgetTester tester,
+    ) async {
+      await SeedData.installApp(accountName: 'Aruzhan T.');
+      final Tour tour = DataStore.instance.tours.first;
+
+      // What somebody does before swiping the app away.
+      await SettingsController.instance.setDarkMode(true);
+      await NotesController.instance.add('Book the Kolsai transfer');
+      CartController().add(CartItem.quick(tour));
+      await LocalEyesApi().saveSaved(
+        tourIds: <String>{tour.id},
+        localIds: <String>{},
+      );
+
+      // The cold start: the same phone, everything built from scratch.
+      LocalStore.reset();
+      await LocalStore.init();
+      MockBackend.instance.reset();
+      await MockBackend.instance.init();
+
+      final AuthController auth = AuthController();
+      await auth.restore();
+
+      expect(auth.status, AuthStatus.signedIn);
+      expect(auth.account?.name, 'Aruzhan T.');
+      expect(auth.account?.savedTourIds, contains(tour.id));
+      expect(CartController().count, 1);
+      expect(CartController().items.single.tourId, tour.id);
+      expect(SettingsController().themeMode, ThemeMode.dark);
+      expect(NotesController().notes, hasLength(1));
     });
   });
 }

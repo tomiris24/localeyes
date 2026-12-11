@@ -5,8 +5,8 @@ import 'package:localeyes/main.dart';
 import 'package:localeyes/models/tour.dart';
 import 'package:localeyes/screens/my_tours_screen.dart';
 import 'package:localeyes/screens/tour_editor_screen.dart';
-import 'package:localeyes/state/auth_controller.dart';
-import 'package:localeyes/state/data_store.dart';
+import 'package:localeyes/providers/auth_controller.dart';
+import 'package:localeyes/providers/data_store.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
 
 import 'fixtures/seed_data.dart';

@@ -1,24 +1,28 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:localeyes/bloc/auth/auth_cubit.dart';
-import 'package:localeyes/data/api_client.dart';
-import 'package:localeyes/data/auth_api.dart';
+import 'package:localeyes/data/mock_backend.dart';
 import 'package:localeyes/data/local_store.dart';
 import 'package:localeyes/models/account.dart';
 import 'package:localeyes/screens/auth_screen.dart';
-import 'package:localeyes/state/auth_controller.dart';
+import 'package:localeyes/providers/auth_controller.dart';
 
-import 'fixtures/fake_server.dart';
-
-late FakeServer _server;
 late AuthController _auth;
 
-/// Pumps the auth screen on a phone-sized surface, over a fake server.
+/// Puts an account in the backend, as somebody who registered earlier would.
+Future<void> _addAccount() => MockBackend.instance.register(
+  name: 'Tomiris Suleimenova',
+  email: 'tomiris@narxoz.kz',
+  password: 'secret123',
+  role: 'traveller',
+);
+
+/// Pumps the auth screen on a phone-sized surface, over the mock backend.
 Future<void> _pumpForm(
   WidgetTester tester, {
   Size size = const Size(390, 844),
@@ -31,12 +35,8 @@ Future<void> _pumpForm(
   await tester.pumpWidget(
     ChangeNotifierProvider<AuthController>.value(
       value: _auth,
-      // The form reads the cubit; the controller under it still owns the
-      // session — the same two layers `main.dart` stacks.
-      child: BlocProvider<AuthCubit>(
-        create: (BuildContext context) => AuthCubit(session: _auth),
-        child: MaterialApp(home: AuthScreen(initialMode: mode)),
-      ),
+      // One store: the form reads the same controller that owns the session.
+      child: MaterialApp(home: AuthScreen(initialMode: mode)),
     ),
   );
   await tester.pumpAndSettle();
@@ -86,14 +86,16 @@ Future<void> _fillValid(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     LocalStore.reset();
-    _server = FakeServer();
-    _auth = AuthController(
-      api: AuthApi(client: ApiClient(client: _server.client())),
-    );
+    await LocalStore.init();
+    MockBackend.readSeed = (String name) async =>
+        File('assets/mock/$name.json').readAsStringSync();
+    MockBackend.delay = Duration.zero;
+    MockBackend.instance.reset();
+    _auth = AuthController();
   });
 
   group('Submit-time validation', () {
@@ -280,11 +282,9 @@ void main() {
       await _fillValid(tester);
       await _submit(tester);
 
-      // A second controller over the same storage and the same server: this
+      // A second controller over the same storage and the same backend: this
       // is what the app does at launch.
-      final AuthController restarted = AuthController(
-        api: AuthApi(client: ApiClient(client: _server.client())),
-      );
+      final AuthController restarted = AuthController();
       await restarted.restore();
 
       expect(restarted.status, AuthStatus.signedIn);
@@ -296,11 +296,7 @@ void main() {
     testWidgets('registering a taken email offers the sign-in form instead', (
       WidgetTester tester,
     ) async {
-      _server.addAccount(
-        name: 'Tomiris Suleimenova',
-        email: 'tomiris@narxoz.kz',
-        password: 'secret123',
-      );
+      await _addAccount();
 
       await _pumpForm(tester);
       await _fillValid(tester);
@@ -329,11 +325,7 @@ void main() {
     testWidgets('the right password signs the account in', (
       WidgetTester tester,
     ) async {
-      _server.addAccount(
-        name: 'Tomiris Suleimenova',
-        email: 'tomiris@narxoz.kz',
-        password: 'secret123',
-      );
+      await _addAccount();
 
       await _pumpForm(tester, mode: AuthMode.signIn);
       await _fill(tester, 'Email address', 'tomiris@narxoz.kz');
@@ -347,11 +339,7 @@ void main() {
     testWidgets('a wrong password says so and keeps the form', (
       WidgetTester tester,
     ) async {
-      _server.addAccount(
-        name: 'Tomiris Suleimenova',
-        email: 'tomiris@narxoz.kz',
-        password: 'secret123',
-      );
+      await _addAccount();
 
       await _pumpForm(tester, mode: AuthMode.signIn);
       await _fill(tester, 'Email address', 'tomiris@narxoz.kz');
@@ -366,11 +354,7 @@ void main() {
     testWidgets('signing out brings the sign-in form back', (
       WidgetTester tester,
     ) async {
-      _server.addAccount(
-        name: 'Tomiris Suleimenova',
-        email: 'tomiris@narxoz.kz',
-        password: 'secret123',
-      );
+      await _addAccount();
 
       await _pumpForm(tester, mode: AuthMode.signIn);
       await _fill(tester, 'Email address', 'tomiris@narxoz.kz');

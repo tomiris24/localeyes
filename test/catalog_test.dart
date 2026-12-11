@@ -3,11 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:localeyes/screens/catalog_screen.dart';
-import 'package:localeyes/state/data_store.dart';
+import 'package:localeyes/providers/data_store.dart';
 import 'package:localeyes/widgets/catalog_grid_card.dart';
 import 'package:localeyes/widgets/catalog_list_tile.dart';
 
-import 'fixtures/fake_server.dart';
 import 'fixtures/seed_data.dart';
 
 const List<Size> _sizes = <Size>[
@@ -119,7 +118,8 @@ void main() {
       await _pullToRefresh(tester);
 
       final List<String> after = _visibleTitles(tester);
-      expect(after.first, FakeServer.generatedTitles.first);
+      // The backend invents the row, so it is marked and sits on top.
+      expect(after.first, startsWith('New: '));
       expect(after[1], firstBefore);
     });
   });

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:localeyes/bloc/cart/cart_bloc.dart';
+import 'package:localeyes/providers/cart_controller.dart';
 import 'package:localeyes/main.dart';
 import 'package:localeyes/models/tour.dart';
 import 'package:localeyes/screens/profile_screen.dart';
 import 'package:localeyes/screens/tour_detail_screen.dart';
-import 'package:localeyes/state/app_state.dart';
-import 'package:localeyes/state/auth_controller.dart';
+import 'package:localeyes/providers/app_state.dart';
+import 'package:localeyes/providers/auth_controller.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
 import 'package:localeyes/widgets/cart_badge_button.dart';
 import 'package:localeyes/widgets/tour_card.dart';
@@ -31,15 +31,18 @@ Future<void> _setSize(WidgetTester tester, Size size) async {
   addTearDown(tester.view.reset);
 }
 
-/// One detail screen with the two things it reads from above it: the saved
-/// tours (AppScope) and the cart (BlocProvider), exactly as `main.dart`
-/// stacks them.
-Widget _detail(Tour tour) => BlocProvider<CartBloc>(
-  create: (BuildContext context) => CartBloc(),
-  child: AppScope(
-    notifier: AppState(),
-    child: MaterialApp(home: TourDetailScreen(tour: tour)),
-  ),
+/// One detail screen with the two stores it reads from above it: the saved
+/// tours and the cart, exactly as `main.dart` stacks them.
+Widget _detail(Tour tour) => MultiProvider(
+  providers: <ChangeNotifierProvider<ChangeNotifier>>[
+    ChangeNotifierProvider<CartController>(
+      create: (BuildContext context) => CartController(),
+    ),
+    ChangeNotifierProvider<AppState>(
+      create: (BuildContext context) => AppState(),
+    ),
+  ],
+  child: MaterialApp(home: TourDetailScreen(tour: tour)),
 );
 
 /// Taps a tab by its label.
@@ -260,15 +263,16 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      final CartBloc cart = BlocProvider.of<CartBloc>(
+      final CartController cart = Provider.of<CartController>(
         tester.element(find.byType(MaterialApp)),
+        listen: false,
       );
-      expect(cart.state.items, isNotEmpty);
+      expect(cart.items, isNotEmpty);
 
       // What one person put in the cart is not the next person's to send.
       await AuthController.instance.signOut();
       await tester.pumpAndSettle();
-      expect(cart.state.items, isEmpty);
+      expect(cart.items, isEmpty);
     });
   });
 

@@ -6,7 +6,7 @@ import 'package:localeyes/main.dart';
 import 'package:localeyes/screens/auth_screen.dart';
 import 'package:localeyes/screens/forgot_password_sheet.dart';
 import 'package:localeyes/screens/home_shell.dart';
-import 'package:localeyes/state/auth_controller.dart';
+import 'package:localeyes/providers/auth_controller.dart';
 
 import 'fixtures/seed_data.dart';
 

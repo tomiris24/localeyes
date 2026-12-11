@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import 'package:localeyes/main.dart';
 import 'package:localeyes/models/local_person.dart';
@@ -10,7 +11,7 @@ import 'package:localeyes/screens/chat_screen.dart';
 import 'package:localeyes/screens/meetup_request_screen.dart';
 import 'package:localeyes/screens/meetups_screen.dart';
 import 'package:localeyes/screens/spots_screen.dart';
-import 'package:localeyes/state/app_state.dart';
+import 'package:localeyes/providers/app_state.dart';
 import 'package:localeyes/widgets/local_card.dart';
 
 import 'fixtures/seed_data.dart';
@@ -39,9 +40,9 @@ Future<void> _setSize(WidgetTester tester, Size size) async {
 }
 
 /// Wraps a screen in everything it needs to be pumped on its own.
-Widget _wrap(Widget child) => AppScope(
-  notifier: AppState(),
-  child: MaterialApp(home: child),
+Widget _wrap(Widget child) => ChangeNotifierProvider<AppState>.value(
+      value: AppState(),
+      child: MaterialApp(home: child),
 );
 
 /// Drags the page to the end, because the bottom of a long form is where a
@@ -217,9 +218,9 @@ void main() {
       final LocalPerson person = SeedData.people.first;
 
       await tester.pumpWidget(
-        AppScope(
-          notifier: state,
-          child: MaterialApp(home: MeetupRequestScreen(person: person)),
+        ChangeNotifierProvider<AppState>.value(
+      value: state,
+      child: MaterialApp(home: MeetupRequestScreen(person: person)),
         ),
       );
       await tester.pumpAndSettle();
@@ -266,9 +267,9 @@ void main() {
       final LocalPerson person = SeedData.people.first;
 
       await tester.pumpWidget(
-        AppScope(
-          notifier: state,
-          child: MaterialApp(home: LocalProfileScreen(person: person)),
+        ChangeNotifierProvider<AppState>.value(
+      value: state,
+      child: MaterialApp(home: LocalProfileScreen(person: person)),
         ),
       );
       await tester.pumpAndSettle();

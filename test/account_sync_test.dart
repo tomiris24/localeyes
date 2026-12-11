@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:localeyes/data/api_client.dart';
+import 'package:localeyes/data/mock_backend.dart';
 import 'package:localeyes/data/localeyes_api.dart';
 import 'package:localeyes/main.dart';
 import 'package:localeyes/models/account.dart';
@@ -12,9 +12,9 @@ import 'package:localeyes/models/meetup.dart';
 import 'package:localeyes/models/tour.dart';
 import 'package:localeyes/screens/bookings_screen.dart';
 import 'package:localeyes/screens/meetups_screen.dart';
-import 'package:localeyes/state/app_state.dart';
-import 'package:localeyes/state/auth_controller.dart';
-import 'package:localeyes/state/data_store.dart';
+import 'package:localeyes/providers/app_state.dart';
+import 'package:localeyes/providers/auth_controller.dart';
+import 'package:localeyes/providers/data_store.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
 import 'package:localeyes/widgets/tour_card.dart';
 

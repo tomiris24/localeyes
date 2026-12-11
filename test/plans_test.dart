@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:localeyes/main.dart';
 import 'package:localeyes/models/account.dart';
 import 'package:localeyes/screens/plans_screen.dart';
-import 'package:localeyes/state/auth_controller.dart';
+import 'package:localeyes/providers/auth_controller.dart';
 import 'package:localeyes/widgets/app_bottom_nav.dart';
 
 import 'fixtures/seed_data.dart';
