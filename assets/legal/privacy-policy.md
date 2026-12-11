@@ -1,7 +1,12 @@
 # Privacy Policy
 
 LocalEyes, Narxoz University capstone project, Almaty, Kazakhstan.
-Last updated: 23 November 2026. Questions: privacy@localeyes.kz
+Last updated: 12 December 2026. Questions: privacy@localeyes.kz
+
+**This build.** LocalEyes currently runs entirely on your phone. There is no
+server: the demo data ships with the app, and everything you create is stored
+on the device and goes nowhere else. The sections below describe what is kept
+and why — in this build, "we keep" means "the app stores on your phone".
 
 ## What this is
 
@@ -11,8 +16,9 @@ exactly what, why, who can see it, and how to get rid of it.
 
 ## What we keep on our server
 
-- **Your account** — name, email address and the password as a bcrypt hash.
-  We never store the password itself and cannot read it. The address is used
+- **Your account** — name, email address and the password. In this build
+  both stay on the phone; a hosted version keeps the password only as a
+  bcrypt hash that nobody can read back. The address is used
   for three things and nothing else: signing you in — including the one-time
   code we send if you forget your password — telling your payment apart from
   somebody else's when it arrives as a transfer, and writing to you about that

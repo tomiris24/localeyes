@@ -3,10 +3,14 @@
 Choose the right local guide, not just any guide.
 
 LocalEyes is a marketplace that connects travellers with independent local
-guides in Almaty. This repository is **Milestone 1** of the capstone project:
-the MVP user interface, built in Flutter. Milestone 2 added the backend: a
-Node + Express REST API over MongoDB in `server/`, which is where every tour,
-local, spot and catalog row now comes from.
+guides in Almaty, built in Flutter.
+
+Everything runs on the phone. The demo data is JSON in `assets/mock/` and
+`lib/data/mock_backend.dart` plays the part of the server: it holds the rows,
+applies the rules (a guide cannot book their own tour, a review needs a
+confirmed booking) and writes anything that is created to the phone, so it is
+still there after the app is killed. There is no account to register for and
+nothing to start before `flutter run`.
 
 Author: Tomiris Suleimenova, Narxoz University.
 
@@ -73,14 +77,15 @@ guide **fill empty dates with clients they can trust**.
 | Bottom navigation with the centre action | `lib/widgets/app_bottom_nav.dart` |
 | Sign in / sign up switch, live validation, password visibility, terms checkbox, role dropdown | `lib/screens/auth_screen.dart` |
 | Catalog list / grid toggle, pull-to-refresh, swipe-to-delete with undo | `lib/screens/catalog_screen.dart` |
-| Global cart: add-to-cart toggles, live app-bar badge, total, Clear All | `lib/bloc/cart/cart_bloc.dart` |
+| Search that waits 300 ms after the last keystroke before filtering | `lib/screens/discovery_screen.dart`, `lib/screens/locals_screen.dart` |
+| Global cart: add-to-cart toggles, live app-bar badge, total, Clear All | `lib/state/cart_controller.dart` |
 | Photo from the camera or the library, uploaded as the tour's cover | `lib/screens/tour_editor_screen.dart` |
 
 Saved tours and saved locals live in one `ChangeNotifier`
-(`lib/state/app_state.dart`) shared through an `InheritedNotifier`, so the
-bookmark reacts the same way on every screen. The cart and the sign-in form
-moved to BLoC in Milestone 3 — `CartBloc` and `AuthCubit`, wired with
-`flutter_bloc` — see [State: BLoC and Cubit](#state-bloc-and-cubit).
+(`lib/state/app_state.dart`), the cart in another
+(`lib/state/cart_controller.dart`), and both are provided above
+`MaterialApp` — so a bookmark or an added tour reacts the same way on every
+screen. See [State](#state-one-store-per-thing-all-provider).
 
 ## Navigation
 
@@ -188,80 +193,57 @@ Both lists use `AlwaysScrollableScrollPhysics` and the empty state is itself a
 the 1500 ms refresh landing at index 0, a swipe in each view, the undo coming
 back at the original position, and the empty state with its reset.
 
-## State: BLoC and Cubit
+## State: one store per thing, all `provider`
 
-Milestone 3 moved the two pieces of state with real *transitions* in them —
-the cart and the sign-in form — from `ChangeNotifier` to `flutter_bloc`.
-Everything else (saved tours, settings, notes, the diary) is still a
-`ChangeNotifier`: a list with a setter does not need an event class.
+Every piece of shared state is a `ChangeNotifier`, and `main.dart` puts them
+all above `MaterialApp` in one `MultiProvider`, so every pushed route sees the
+same objects.
 
 ```dart
-// lib/main.dart — above MaterialApp, so every pushed route sees the same cart
-return MultiBlocProvider(
-  providers: [
-    BlocProvider<CartBloc>(create: (BuildContext context) => CartBloc()),
-    BlocProvider<AuthCubit>(create: (BuildContext context) => AuthCubit()),
+// lib/main.dart
+return MultiProvider(
+  providers: <ChangeNotifierProvider<ChangeNotifier>>[
+    ChangeNotifierProvider<DataStore>.value(value: DataStore.instance),
+    ChangeNotifierProvider<AuthController>.value(value: AuthController.instance),
+    ChangeNotifierProvider<NotesController>.value(value: NotesController.instance),
+    ChangeNotifierProvider<SettingsController>.value(value: SettingsController.instance),
+    ChangeNotifierProvider<AppState>.value(value: _appState),
+    ChangeNotifierProvider<CartController>.value(value: _cart),
   ],
   child: ...,
 );
 ```
 
-### `AuthCubit` — the form's state machine
-
-`lib/bloc/auth/` has four immutable states, all `Equatable`:
-`AuthInitial`, `AuthLoading`, `AuthSuccess(username, email)` and
-`AuthError(message, code)`. `login()` validates, emits `AuthLoading`, asks the
-server and settles on success or the message it sent back.
-
-The cubit owns what the *screen* needs; `AuthController` still owns the
-session and the token in the Keychain, so there is one place that knows who is
-signed in. The screen is one `BlocConsumer`, which is the whole point of the
-split:
-
-| | What goes in it |
+| Store | What it owns |
 | --- | --- |
-| `listener` — happens once | the red floating SnackBar on `AuthError`, the switch to the sign-in form when the server answers `email_taken`, the greeting on `AuthSuccess` |
-| `builder` — draws | the form; the submit button becomes a `CircularProgressIndicator` while the state is `AuthLoading`, and the red box shows the `AuthError` message until the next attempt |
+| `DataStore` | the tours, locals, spots and catalog the app loaded at startup |
+| `AuthController` | the session: who is signed in, whether a call is in flight, the last refusal |
+| `CartController` | the booking cart, written to the phone after every change |
+| `AppState` | saved tours, saved locals, interests, meetup requests |
+| `SettingsController` | dark/light and the display name |
+| `NotesController` | the trip notes, JSON on the phone |
 
-Navigation stays where it was: `AuthGate` watches the session, so the app
-replaces the form by itself the moment the account is in — the listener never
-pushes a route that the gate would push again.
+### `context.watch` in `build`, `context.read` in a callback
 
-### `CartBloc` — three events, one state
-
-| Event | What the handler does |
+| Where | How it reads the store |
 | --- | --- |
-| `AddTourEvent(CartItem)` / `AddTourEvent.quick(Tour)` | adds the line, or replaces the options of a tour that is already in the cart — **in place**, so the row does not jump to the bottom |
-| `RemoveTourEvent(tourId)` | drops the line; a tour that is not in the cart emits nothing |
-| `ClearCartEvent()` | "Clear All"; an already empty cart emits nothing, so no screen rebuilds for a tap that changed nothing |
+| **The badge** | `context.select<CartController, int>((c) => c.count)` — the badge ignores a change that only moved a date |
+| **The card toggle** | `context.select<CartController, bool>((c) => c.contains(tour.id))` — this button rebuilds when *its* tour goes in or out, and sits still when another card changes |
+| **The cart screen** | `context.watch<CartController>()` — the whole screen is drawn from the cart |
+| **Callbacks** | `context.read<CartController>().add(...)` — a tap calls a method, it does not need a subscription |
 
-`CartState` is immutable and holds `items`, with `count`, `totalPrice` and
-`contains(tourId)` computed from it. `Equatable` compares the list by value
-(`CartItem` is `Equatable` too), which is what lets the widgets below rebuild
-on a real change and sit still otherwise.
-
-| Where | How it reads the bloc |
-| --- | --- |
-| **The badge** | `BlocBuilder<CartBloc, CartState>` with `buildWhen: previous.count != current.count` — the badge ignores a state that only changed a date |
-| **The card toggle** | `BlocSelector<CartBloc, CartState, bool>` on `contains(tour.id)` — this button rebuilds when *its* tour goes in or out, and sits still when another card changes |
-| **The cart screen** | a plain `BlocBuilder` — the whole screen depends on the cart |
-| **Callbacks** | `context.read<CartBloc>().add(...)` — a tap dispatches an event, it does not need a subscription |
-
-Because every screen reads the same bloc, deleting a tour on the cart screen
+Because every screen reads the same store, deleting a tour on the cart screen
 has already flipped its card back to "Add to cart" and dropped the badge by
-one before the back arrow is pressed. `test/cart_bloc_test.dart` proves
-exactly that: it adds two tours from the feed, opens the cart, deletes one,
-walks back, and checks the badge and the button states — and does the same
-round trip through the detail screen. `test/auth_cubit_test.dart` checks the
-states that come out of the cubit, in order.
+one before the back arrow is pressed. `test/cart_test.dart` proves exactly
+that: it adds two tours from the feed, opens the cart, deletes one, walks
+back, and checks the badge and the button states — and does the same round
+trip through the detail screen.
 
-One difference worth knowing at the defense: a bloc is **not** a setter. An
-event is queued and handled on the next turn of the event loop, so a unit test
-dispatches and then gives the loop a turn before reading `state`; the widgets
-never notice, because a frame is a turn.
-
-The booking cart is the only state that moved: saved tours, saved locals and
-meetup requests still live in `AppState` behind the `InheritedNotifier`.
+The sign-in form works the same way: it has no state object of its own. It
+validates, awaits `AuthController.register()` / `signIn()`, and reacts to the
+one boolean that comes back — the red SnackBar and the switch to the sign-in
+form on `email_taken`, or nothing at all, because `AuthGate` watches the
+session and replaces the screen by itself.
 
 ## Layout and responsiveness
 
@@ -287,11 +269,11 @@ sign-up form at four sizes, with every field in its error state — the
 tallest the form can get. `test/locals_layout_test.dart` covers the locals
 screens, `test/catalog_test.dart` checks both catalog views at 320×568,
 390×844 and 768×1024 including the grid after a scroll, and
-`test/cart_bloc_test.dart` does the same for the feed with a full cart.
+`test/cart_test.dart` does the same for the feed with a full cart.
 
 ```
 flutter test
-# 148 tests passed
+# All tests passed!
 flutter analyze
 # No issues found
 ```
@@ -339,38 +321,35 @@ See `design/README.md`.
 ```
 lib/
 ├── core/          app_theme.dart — colours, spacing, text styles
-├── bloc/          auth/ — AuthCubit and its four states (Equatable)
-│                  cart/ — CartBloc, its events and CartState
 ├── models/        guide.dart, review.dart, tour.dart, local_person.dart,
-│                  spot.dart, catalog_item.dart, cart_item.dart
-├── data/          local_store.dart — SharedPreferences, opened in main()
-│                  api_client.dart — JSON over HTTP, errors already in English
-│                  localeyes_api.dart — every call to our own backend
-│                  route_api.dart, store_api.dart — the two public APIs
-├── state/         app_state.dart — saved tours and locals (AppScope)
+│                  spot.dart, catalog_item.dart, cart_item.dart, account.dart,
+│                  booking.dart, meetup.dart, message.dart, plan_offer.dart
+├── data/          mock_backend.dart — the backend, in the app: the rows, the
+│                  rules, and what is saved to the phone
+│                  localeyes_api.dart — every call the app makes, as models
+│                  auth_api.dart — register, sign in, forgot password
+│                  local_store.dart — SharedPreferences, opened in main()
+│                  store_api.dart, route_api.dart — the gear list and the route
+├── state/         app_state.dart — saved tours, locals and interests
+│                  cart_controller.dart — the cart, written to the phone
 │                  auth_controller.dart — the session and the token
-│                  data_store.dart — what the server answered, in memory
+│                  data_store.dart — the lists the app loaded, in memory
 │                  settings_controller.dart — theme and name, from the phone
 │                  notes_controller.dart — the notes list, JSON on the phone
 ├── screens/       home_shell, discovery, tour_detail, saved, cart, profile,
 │                  auth_gate, auth, locals, local_profile, meetup_request, spots,
-│                  become_local, catalog, trip_notes, map
+│                  become_local, catalog, trip_notes, map, chat, bookings,
+│                  meetups, my_tours, tour_editor, plans, app_feedback
 └── widgets/       tour_card, cover_header, booking_bar, bookmark_badge,
                    tag_chip, rating_stars, fact_tile, guide_strip,
                    quantity_stepper, avatar_circle, section_header,
                    match_sheet, empty_state, local_card, hangout_row,
                    availability_pill, spot_card, catalog_list_tile,
                    catalog_grid_card, cart_badge_button, cart_toggle_button
-```
 
-```
-server/
-├── src/models/    tour.js, local_person.js, spot.js, catalog_item.js,
-│                  taxonomy.js, meetup_request.js — the Mongoose schemas
-├── src/routes/    tours.js, locals.js, spots.js, catalog.js, taxonomy.js
-├── src/seed.js    loads seed/*.json into MongoDB
-└── seed/          the demo data as JSON — the Milestone 1 Dart files,
-                   exported once and now the source the database is loaded from
+assets/mock/       tours.json, locals.json, spots.json, catalog.json,
+                   taxonomy.json, plans.json, products.json, accounts.json —
+                   the demo data, read once at launch
 ```
 
 ```
@@ -399,7 +378,7 @@ gets the same screens as a traveller, not a separate product.
   your feet, the real group size, the guide's own language level and the
   meeting point. A photograph is picked from the ones that ship with the app —
   uploading needs storage the backend does not have yet.
-* A tour carries `ownerId`, and the server builds the guide block from the
+* A tour carries `ownerId`, and the backend builds the guide block from the
   account, so a tour can never claim to be run by somebody else, and only its
   owner can change it. The seeded demo tours belong to nobody, which is what
   makes them read-only.
@@ -407,22 +386,24 @@ gets the same screens as a traveller, not a separate product.
 ## Accounts
 
 Nobody sees a tour before they have an account. `AuthGate` is the first thing
-`main.dart` builds: it asks the server whether the token kept on the device is
-still good (`GET /api/auth/me`) and then shows either the app or
-`AuthScreen` — the sign-in form on a device that has had an account, the
-sign-up form on a fresh install. "Log out" on the profile clears the token and
-the same switch flips back, with no navigation of its own.
+`main.dart` builds: it looks up the token kept on the device and then shows
+either the app or `AuthScreen` — the sign-in form on a device that has had an
+account, the sign-up form on a fresh install. "Log out" on the profile clears
+the token and the same switch flips back, with no navigation of its own.
 
-| Endpoint | What it does |
+| Call | What it does |
 | --- | --- |
-| `POST /api/auth/register` | one account per email — a taken one comes back as `409 email_taken` |
-| `POST /api/auth/login` | the same answer for an unknown email and a wrong password, so the endpoint does not leak who is registered |
-| `GET /api/auth/me` | is this token still good? |
+| `AuthApi.register` | one account per email — a taken one comes back with the code `email_taken` |
+| `AuthApi.signIn` | the same answer for an unknown email and a wrong password, so it does not leak who is registered |
+| `AuthApi.me(token)` | is this token still good? |
+| `AuthApi.forgotPassword` | the same sentence either way; the demo code is `424242` |
 
-Passwords are stored as a bcrypt hash and never leave the server; the app
-keeps only the JWT, in `SharedPreferences`. When the server answers
-`email_taken` the sign-up form switches itself to "Sign in" with the email
-still in the field — there is nothing left to create.
+When the backend answers `email_taken` the sign-up form switches itself to
+"Sign in" with the email still in the field — there is nothing left to create.
+
+This is a demo build, so the accounts live in `MockBackend` and the password
+is stored as it was typed. A real deployment hashes it and keeps it on a
+server; nothing above `lib/data/` would change.
 
 ## Privacy, consent and what the app claims
 
@@ -433,18 +414,16 @@ still in the field — there is nothing left to create.
   exactly the kind of deceptive signal the app is supposed to remove from this
   market.
 * **Consent is recorded.** The box on the sign-up form links to the policy the
-  app ships (`assets/legal/privacy-policy.md`, shown by `PolicyScreen`), and
-  the server stores `acceptedTermsAt` with the account.
-* **Deletion is real.** *Profile → Privacy and data → Delete my account* calls
-  `DELETE /api/me`, which removes the account, its bookmarks, bookings,
-  messages, published tours, local profile and usage events in one request.
+  app ships (`assets/legal/privacy-policy.md`, shown by `PolicyScreen`).
+* **Deletion is real.** *Profile → Privacy and data → Delete my account*
+  removes the account, its bookmarks, bookings, messages, published tours and
+  local profile in one call, and clears what the phone kept.
 * **The session token is in the Keychain** (`flutter_secure_storage`), not in
   the preferences file; a token written by an older build is moved across on
-  first launch. Passwords are bcrypt hashes and every request is checked
-  against the account on the server.
-* **Analytics are ours and thin** — an event name, an account id and a couple
-  of short labels, posted to `/api/events`; `GET /api/events/summary` returns
-  the funnel. No third-party SDK, and the events are deleted with the account.
+  first launch.
+* **Analytics are one line in the console** — an event name and a couple of
+  short labels (`lib/data/analytics.dart`). No third-party SDK, and nothing
+  leaves the phone.
 
 Licences and IP ownership are written up in `docs/third-party-licences.md`
 (including the two services that must be replaced before this can be sold:
@@ -452,14 +431,16 @@ the OSRM demo router and the Esri basemap) and `docs/ip-and-licences.md`.
 
 ## What the phone keeps (offline storage)
 
-Four things live on the device itself, in `SharedPreferences`, and survive
-the app being force-quit:
+These live on the device itself, in `SharedPreferences`, and survive the app
+being force-quit:
 
 | Key | What it is |
 | --- | --- |
 | `app_theme_dark_mode` | the dark-mode switch — `bool`, absent means "follow the phone" |
 | `user_display_name` | the name on the profile, read back as `Guest User` when nothing was saved |
 | `trip_notes` | the whole notes list as one JSON string |
+| `cart_items` | the cart, as one JSON string — a draft that survives a restart |
+| `mock_db_v1` | everything the backend was given: accounts, published tours, bookings, meetups, messages |
 
 `main()` is `async`: it calls `WidgetsFlutterBinding.ensureInitialized()` and
 `await LocalStore.init()` **before** `runApp`, so the saved appearance is
@@ -484,23 +465,23 @@ on the first frame.
 `.plist` on iOS and an XML file on Android, inside the app sandbox but not
 encrypted — anyone with a jailbroken or rooted device, or a file-system
 backup, can read it. It is the right place for preferences and a cache, and
-the wrong place for a password or a token. The session token sits there today
-(`auth.token`); the iOS Keychain / Android Keystore, through
-`flutter_secure_storage`, is where it belongs before this ships.
+the wrong place for a password or a token — which is why the session token
+goes to the iOS Keychain / Android Keystore through `flutter_secure_storage`
+instead (`LocalStore.readToken`), and a token an older build left in the
+preferences file is moved across on first launch.
 
 ## Camera and photo library
 
 `lib/screens/tour_editor_screen.dart` is where a guide puts a cover on the
 tour they publish: `image_picker` opens the camera or the library, and the
-bytes go to our own API as base64 in the same JSON everything else uses, so
-there is no second upload path to secure.
+tour keeps the path to the file it returns.
 
 | Piece | How it is built |
 | --- | --- |
 | **Two sources** | the sheet offers the camera and the library, both through one `ImagePicker().pickImage()` |
 | **Compression** | `imageQuality: 85, maxWidth: 2000` on the picker itself — a 12 MP photo arrives as a few hundred KB |
-| **The upload** | `XFile.readAsBytes()` → base64 → `POST /api/uploads`, which answers with the path the tour then carries. Reading bytes rather than a `File` is also what lets this screen work in the browser |
-| **While it flies** | the button becomes a spinner and is disabled, so one tap cannot start three uploads |
+| **Where it goes** | nowhere — there is no upload server in this build, so the tour carries the path and `TourPhoto` shows the file from the app's own folder |
+| **One widget decides** | `lib/widgets/tour_photo.dart` picks between a bundled asset, a file on the phone and a web address, and falls back to a flat panel when the picture is missing |
 
 ### Permissions
 
@@ -515,9 +496,10 @@ camera is first opened. Without the key there is nothing to show, so iOS
 terminates the app on the spot — and App Store review rejects the build before
 that.
 
-## Nothing is kept on the phone alone
+## Everything belongs to an account
 
-Every list the app shows is a record on the server, tied to the account:
+Every list the app shows is a record tied to the account, not to the screen
+that made it:
 
 | In the app | Where it lives |
 | --- | --- |
@@ -526,155 +508,123 @@ Every list the app shows is a record on the server, tied to the account:
 | The cart's "Request to book" | one `Booking` per tour, read back on *My bookings*, answered by the guide on *Booking requests* |
 | "Let's meet" | a `MeetupRequest` with a status: the traveller sees it on *My meetups*, the local answers it on *Requests to meet* |
 | "Become a local" | a `LocalPerson` with an `ownerId`, listed on the Locals tab the moment the form closes |
-| A guide's tours | `ownerId` on the tour; publishing, editing and deleting all go through the server |
+| A guide's tours | `ownerId` on the tour; publishing, editing and deleting all check it |
 
-The cart itself is the one deliberate exception: it is a draft, so it lives in
-`CartProvider` until the traveller sends it. The prices and titles on a
-booking are copied from the tour when it is sent, so what was agreed does not
-change when the guide edits the tour afterwards.
+The cart is a draft, so it lives in `CartController` until the traveller sends
+it — written to the phone meanwhile, so closing the app does not lose it. The
+prices and titles on a booking are copied from the tour when it is sent, so
+what was agreed does not change when the guide edits the tour afterwards.
 
-A write that does not reach the server is handled where it matters: a failed
-booking keeps the cart and says why, while a failed bookmark is left alone —
-the next change sends the whole list again.
+A write the backend refuses is handled where it matters: a failed booking
+keeps the cart and says why, while a failed bookmark is left alone — the next
+change sends the whole list again.
 
-## The backend
+## The backend, in the app
 
-`server/` is a small Node + Express API over MongoDB. Five collections —
-tours, locals, spots, catalog, taxonomy — plus the meetup requests the form
-sends.
+`lib/data/mock_backend.dart` is what the screens talk to. It reads the demo
+rows out of `assets/mock/*.json` once, keeps them in memory as plain JSON
+maps, and writes everything that is created back to `SharedPreferences`.
 
-| Endpoint | What it answers |
+```
+assets/mock/*.json  →  MockBackend  →  LocalEyesApi / AuthApi  →  DataStore
+      the demo data     rows + rules     JSON turned into models    the screens
+```
+
+Rows stay JSON on purpose: every model keeps its `fromJson` factory and its
+fallbacks, so the parsing the app does is the parsing it would do against a
+real API. Swapping `MockBackend` for an HTTP client is one file.
+
+The rules it enforces are the ones the app's screens depend on:
+
+| Rule | Why |
 | --- | --- |
-| `GET /api/tours?category=&q=` | the feed, filtered server-side |
-| `GET /api/tours/:id` | one tour with its guide, route, facts and reviews |
-| `POST /api/tours` | a guide publishes one — the guide block comes from the token, not the body |
-| `PUT /api/tours/:id`, `DELETE /api/tours/:id` | the owner edits or takes it down; anyone else gets 403 |
-| `GET /api/locals?availability=&area=&interest=` | the people who live here |
-| `POST /api/locals/:id/meetups` | what the meetup form sends |
-| `GET /api/spots` | the pins on the map |
-| `GET /api/catalog`, `POST`, `POST /reset`, `DELETE /:id` | the catalog and its gestures |
-| `GET /api/taxonomy` | categories, interests, areas, meeting places |
-| `GET /api/me`, `PATCH /api/me` | the signed-in account: name, interests, guide details |
-| `PUT /api/me/saved` | the bookmark lists, kept on the account |
-| `PUT /api/me/local` | "become a local" — publishes the profile the Locals tab lists |
-| `POST /api/bookings`, `PATCH /api/bookings/:id` | the cart sends requests; only the guide whose tour it is answers |
-| `GET /api/me/bookings`, `/api/me/bookings/incoming` | what I asked for, what came in for my tours |
-| `GET /api/me/meetups`, `/api/me/meetups/incoming` | the same two ends for "let's meet" |
-| `POST /api/tours/:id/reviews` | only from a confirmed, unreviewed booking |
-| `DELETE /api/bookings/:id` | the traveller calls their own request off |
-| `GET /api/chats`, `GET/POST /api/chats/:peerId` | the conversation between two accounts |
-| `POST /api/uploads` | a guide's own photograph, served back from `/uploads/…` |
-| `PATCH /api/meetups/:id` | the local accepts or declines |
+| One account per email, `email_taken` when it is taken | the sign-up form switches itself to "Sign in" |
+| A tour is published, edited and deleted only by its owner | a guide's own list is theirs |
+| The guide block on a tour comes from the account, not the form | a tour cannot claim to be run by somebody else |
+| A booking takes the price off the tour, and may not exceed its group size | the phone cannot name its own price |
+| A guide cannot book their own tour | the two sides of the marketplace stay separate |
+| A review needs a confirmed booking that has not been reviewed | which is what makes the ratings worth reading |
+| Renaming an account moves the name onto the rows that quote it | a booking shows who is coming, not who they used to be |
+| Deleting an account takes its tours, bookings, meetups and messages with it | "we delete your data" has to mean it |
 
-The guide rides inside the tour document: every screen that shows a tour also
-shows its guide, so one read answers the whole detail screen.
+`StartupGate` makes the one load at launch and shows a spinner, or the error
+with a Retry button; after that every screen reads the lists synchronously.
+`MockBackend.delay` is the pause before each answer — 250 ms in the app so the
+loading states are real, zero in tests.
 
-On the app side the data arrives through `ApiClient` → `LocalEyesApi` →
-`DataStore`. `StartupGate` makes that one request round at launch and shows a
-spinner, or the error with a Retry button if the server is not up; after that
-every screen reads the lists synchronously, the way it used to read the mock
-files.
+### Deep links
+
+`narxoz://store/product/<id>` opens that product. The scheme is registered in
+`ios/Runner/Info.plist` and `android/app/src/main/AndroidManifest.xml`;
+`lib/data/deep_links.dart` listens with `app_links`, parses the id and pushes
+`ProductDetailScreen` on the app's navigator — and ignores the link when
+nobody is signed in, so a link is not a way around the sign-in screen. The
+share sheet on a product copies exactly this link (`Product.deepLink`).
+
+```bash
+# with the app installed on the simulator
+xcrun simctl openurl booted narxoz://store/product/1
+```
+
+### The one real request
+
+The gear catalogue (`lib/data/store_api.dart`) is fetched over HTTP from the
+public Fake Store API — `GET https://fakestoreapi.com/products` — and parsed
+by `Product.fromJson`, where the price goes through `as num` because a whole
+price arrives as an `int`. The screen shows the three states: a spinner, the
+feed, or the message with **Retry Connection**. When the phone is offline the
+bundled copy in `assets/mock/products.json` is used instead, so the demo
+works without Wi-Fi; `StoreApi.failNext = true` forces the error state when
+you want to show it.
+
+What is deliberately *not* here: there is no password hashing, no token
+signing and no rate limiting, because there is no server to protect. The
+places that would need them are marked in `mock_backend.dart`.
 
 ## Run it
 
 ```bash
-# 1 — MongoDB on the default port
-mongod --dbpath ~/mongodb-data/db
-
-# 2 — the API, seeded once
-cd server
-npm install
-cp .env.example .env
-npm run seed
-npm start          # http://localhost:3000
-
-# 3 — the app
 flutter pub get
 flutter run
 ```
 
-The iOS simulator reaches the laptop on `localhost`. An Android emulator or a
-real phone needs the host spelled out:
+That is the whole setup — no database, no API, no `--dart-define`. The first
+launch seeds itself from `assets/mock/`.
 
-```bash
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api
-```
+Two accounts are seeded so a demo does not start with a registration form:
 
-Tested with Flutter 3.47.2 (Dart 3.13.2) on the iOS Simulator, Node 22 and
-MongoDB 8.
-
-Widget tests never touch the network: `test/fixtures/fake_server.dart` answers
-the same endpoints from `server/seed/`, so the fixtures cannot drift away from
-what the app really receives.
-
-## The web build
-
-The same code runs in a browser — `flutter build web` — which is how the app
-is shared with somebody who has neither Xcode nor an Android phone. Two
-things had to change for it: the data layer no longer imports `dart:io`
-(a browser has no sockets, so a refused connection arrives as
-`http.ClientException`), and the tour photo is read as bytes rather than as a
-`File`.
-
-Locally, with the API already running:
-
-```bash
-flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000/api
-```
-
-### Putting it online, for free
-
-The app is static files, the API is not, so they are hosted separately.
-
-| Piece | Where | Cost |
+| Sign in as | Email | Password |
 | --- | --- | --- |
-| The database | MongoDB Atlas, M0 cluster | free |
-| The API | Render, free web service | free |
-| The app | GitHub Pages | free |
+| A traveller, with bookmarks and interests already set | `demo@localeyes.kz` | `123456` |
+| A guide, who can publish a tour and answer booking requests | `guide@localeyes.kz` | `123456` |
 
-1. **Atlas** — create a free M0 cluster and a database user, and copy the
-   connection string. Under *Network Access*, an IP allowlist of `0.0.0.0/0`
-   is what Render's rotating addresses need; the password in the connection
-   string is what keeps the database closed.
-2. **Render** — *New → Blueprint*, point it at this repository. It reads
-   `server/render.yaml`, generates `JWT_SECRET` itself and asks for
-   `MONGODB_URI` (the Atlas string) and `ALLOWED_ORIGINS` (the site below,
-   e.g. `https://tomiris24.github.io`).
-3. **Seed the database once**, from your own machine rather than from Render —
-   a free Render service has no shell, and Atlas is reachable from anywhere:
+Both are demo data in `assets/mock/accounts.json` — invented names and
+passwords that unlock nothing outside this app. Registering a new account
+works the same way and sits next to them.
+*Profile → Privacy and data → Delete my account* puts the phone back to a
+clean state; deleting the app does the same.
 
-   ```bash
-   cd server
-   MONGODB_URI='<the Atlas connection string>' npm run seed
-   ```
-4. **GitHub Pages** — in *Settings → Pages* set the source to **GitHub
-   Actions**, then in *Settings → Secrets and variables → Actions →
-   Variables* add `API_BASE_URL` with the Render address plus `/api`
-   (e.g. `https://localeyes-api.onrender.com/api`). Every push to `main` then
-   builds and publishes through `.github/workflows/deploy-web.yml`.
+Tested with Flutter 3.47.2 (Dart 3.13.2) on the iOS Simulator.
 
-What the free tiers cost in behaviour: a Render free service sleeps after 15
-minutes of no traffic, so the first request after a quiet spell takes about a
-minute while it wakes. Its disk is also wiped on every restart, so the tour
-photos under `server/uploads/` do not survive one — demo tours should use the
-images that ship in `assets/`.
+```bash
+flutter test      # the widget and unit tests
+flutter analyze   # no issues
+```
 
-### What keeps it safe
+The launch screen is generated by `flutter_native_splash` from the block at
+the bottom of `pubspec.yaml` (the brand mark on the palette's canvas, with a
+dark variant); re-run `dart run flutter_native_splash:create` after changing
+it.
 
-| Risk | What is in place |
-| --- | --- |
-| Anybody's site calling the API from a browser | `ALLOWED_ORIGINS` — CORS is open only in local development, where the list is empty |
-| A forged session token | the server refuses to start in production without `JWT_SECRET`, instead of quietly signing with the development secret that is in this repository |
-| Password guessing | 20 attempts per IP per 15 minutes on `/api/auth`, in `server/src/rate_limit.js` |
-| Passwords leaking | only a bcrypt hash is stored, and it never leaves the server |
-| Secrets in the repository | `.env` is git-ignored; `server/.env.example` holds the names and nothing else |
+Tests use the same JSON the app ships (`test/fixtures/seed_data.dart` reads
+`assets/mock/`), so a fixture cannot drift away from what the app really
+shows.
 
 ## Roadmap
 
-* **Milestone 2** — REST API over MongoDB ✅, chat and real accounts next.
-* **Milestone 3** — BLoC for the cart and the sign-in form ✅, the camera and
-  the photo library ✅, local database and AI matching next.
-* **Milestone 4** — the web build, published to GitHub Pages against the API
-  on Render ✅.
+* The accounts, tours, bookings, meetups and chat all work against the
+  in-app backend ✅ — swapping it for a real API is one file.
+* Next: a local database instead of one JSON blob, AI matching, and the
+  identity check the "ID not verified" badge is waiting for.
 
 
