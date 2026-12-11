@@ -9,7 +9,7 @@ import 'locals_screen.dart';
 import 'map_screen.dart';
 import 'profile_screen.dart';
 import '../models/account.dart';
-import '../state/auth_controller.dart';
+import '../providers/auth_controller.dart';
 import 'spots_screen.dart';
 import 'store_screen.dart';
 import 'tour_editor_screen.dart';

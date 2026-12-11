@@ -6,7 +6,7 @@ import '../core/app_theme.dart';
 import '../data/route_api.dart';
 import '../models/local_person.dart';
 import '../models/spot.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import '../widgets/spot_card.dart';
 import 'local_profile_screen.dart';
 

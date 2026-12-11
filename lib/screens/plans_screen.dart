@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/app_theme.dart';
-import '../data/api_client.dart';
+import '../data/mock_backend.dart';
 import '../data/localeyes_api.dart';
 import '../models/account.dart';
 import '../models/plan_offer.dart';
-import '../state/auth_controller.dart';
+import '../providers/auth_controller.dart';
 import '../widgets/tag_chip.dart';
 
 /// What a guide pays for, and how they pay for it.

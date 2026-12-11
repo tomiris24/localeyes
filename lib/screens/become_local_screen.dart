@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
-import '../data/api_client.dart';
-import '../state/auth_controller.dart';
+import '../data/mock_backend.dart';
+import '../providers/auth_controller.dart';
 import '../models/local_person.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import '../widgets/hangout_row.dart';
 import '../widgets/section_header.dart';
 

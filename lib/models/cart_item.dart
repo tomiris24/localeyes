@@ -1,17 +1,11 @@
-import 'package:equatable/equatable.dart';
-
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import 'tour.dart';
 
 /// One tour added to the cart, together with the options the traveller picked.
 ///
 /// Only the tour id is stored, not the whole [Tour]: the tour belongs to the
 /// catalogue, the cart only remembers what was chosen about it.
-///
-/// [Equatable] makes it a value: two lines with the same tour, date and group
-/// size are the same line, which is what lets `CartState` tell a real change
-/// from a rebuild.
-class CartItem extends Equatable {
+class CartItem {
   const CartItem({
     required this.tourId,
     required this.guests,
@@ -23,6 +17,12 @@ class CartItem extends Equatable {
   factory CartItem.quick(Tour tour) =>
       CartItem(tourId: tour.id, guests: 1, date: tour.availableDates.first);
 
+  factory CartItem.fromJson(Map<String, dynamic> json) => CartItem(
+    tourId: json['tourId'] as String? ?? '',
+    guests: (json['guests'] as num? ?? 1).toInt(),
+    date: json['date'] as String? ?? '',
+  );
+
   final String tourId;
   final int guests;
   final String date;
@@ -30,6 +30,9 @@ class CartItem extends Equatable {
   Tour get tour => DataStore.instance.tourById(tourId);
   double get total => tour.totalFor(guests);
 
-  @override
-  List<Object?> get props => <Object?>[tourId, guests, date];
+  Map<String, Object?> toJson() => <String, Object?>{
+    'tourId': tourId,
+    'guests': guests,
+    'date': date,
+  };
 }

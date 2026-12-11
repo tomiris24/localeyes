@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../widgets/tour_photo.dart';
-import '../data/api_client.dart';
+import '../data/mock_backend.dart';
 import '../models/tour.dart';
-import '../state/auth_controller.dart';
-import '../state/data_store.dart';
+import '../providers/auth_controller.dart';
+import '../providers/data_store.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/section_header.dart';
 import 'tour_detail_screen.dart';

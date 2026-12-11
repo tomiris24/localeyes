@@ -1,17 +1,14 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
-import '../data/api_client.dart';
-import '../data/localeyes_api.dart';
+import '../data/mock_backend.dart';
 import '../models/guide.dart';
 import '../models/review.dart';
 import '../models/tour.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import '../widgets/section_header.dart';
 import '../widgets/tag_chip.dart';
 import '../widgets/tour_photo.dart';
@@ -98,7 +95,6 @@ class _TourEditorScreenState extends State<TourEditorScreen> {
 
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
   bool _busy = false;
-  bool _uploading = false;
   String? _datesError;
 
   @override
@@ -452,10 +448,10 @@ class _TourEditorScreenState extends State<TourEditorScreen> {
           children: <Widget>[
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: _uploading ? null : _pickPhoto,
+                onPressed: _pickPhoto,
                 icon: const Icon(Icons.add_photo_alternate_outlined, size: 19),
                 label: Text(
-                  _uploading ? 'Uploading…' : 'Upload your own photo',
+                  'Upload your own photo',
                 ),
               ),
             ),
@@ -499,43 +495,17 @@ class _TourEditorScreenState extends State<TourEditorScreen> {
     );
   }
 
-  /// Takes a picture off the phone, sends it to our own server and keeps the
-  /// path it answers with. The bytes go as base64 in the same JSON API as
-  /// everything else — see `server/src/routes/uploads.js` for why.
+  /// Takes a picture off the phone and keeps the path to it. There is no
+  /// upload server in this build: the file stays in the app's own folder and
+  /// [TourPhoto] shows it from there.
   Future<void> _pickPhoto() async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-
     final XFile? file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       maxWidth: 2000,
       imageQuality: 85,
     );
     if (file == null || !mounted) return;
-
-    setState(() => _uploading = true);
-    try {
-      final Uint8List bytes = await file.readAsBytes();
-      final String path = await LocalEyesApi().uploadPhoto(
-        base64Data: base64Encode(bytes),
-        contentType: _typeOf(file.path),
-      );
-      if (!mounted) return;
-      setState(() {
-        _photo = path;
-        _uploading = false;
-      });
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _uploading = false);
-      messenger.showSnackBar(SnackBar(content: Text(error.message)));
-    }
-  }
-
-  static String _typeOf(String path) {
-    final String name = path.toLowerCase();
-    if (name.endsWith('.png')) return 'image/png';
-    if (name.endsWith('.webp')) return 'image/webp';
-    return 'image/jpeg';
+    setState(() => _photo = file.path);
   }
 
   Widget _guestStepper(BuildContext context) {

@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
-import '../data/api_client.dart';
+import '../data/mock_backend.dart';
 import '../data/localeyes_api.dart';
 import '../models/booking.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tag_chip.dart';
 

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../data/analytics.dart';
 import '../data/local_store.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import 'home_shell.dart';
 import 'intro_screen.dart';
 

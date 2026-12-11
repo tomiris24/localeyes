@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
-import '../data/api_client.dart';
-import '../state/auth_controller.dart';
+import '../data/mock_backend.dart';
+import '../providers/auth_controller.dart';
 
 /// "I forgot my password", in two steps: ask for a code, then use it.
 ///

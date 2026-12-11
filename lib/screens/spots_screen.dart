@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 import '../models/local_person.dart';
 import '../models/spot.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/spot_card.dart';
 import 'local_profile_screen.dart';

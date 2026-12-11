@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../models/tour.dart';
-import '../state/app_state.dart';
+import '../providers/app_state.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tour_card.dart';
 import 'home_shell.dart';
@@ -30,7 +31,7 @@ class SavedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppState app = AppScope.of(context);
+    final AppState app = context.watch<AppState>();
     final List<Tour> saved = app.savedTours;
 
     return Scaffold(

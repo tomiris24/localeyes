@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/analytics.dart';
-import '../data/api_client.dart';
+import '../data/mock_backend.dart';
 import '../data/localeyes_api.dart';
 import '../models/catalog_item.dart';
 import '../models/local_person.dart';

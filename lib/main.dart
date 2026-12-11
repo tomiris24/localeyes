@@ -1,24 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 
-import 'bloc/auth/auth_cubit.dart';
-import 'bloc/cart/cart_bloc.dart';
 import 'core/app_theme.dart';
-import 'data/api_client.dart';
+import 'data/mock_backend.dart';
+import 'data/deep_links.dart';
 import 'data/local_store.dart';
 import 'data/localeyes_api.dart';
 import 'models/account.dart';
 import 'screens/auth_gate.dart';
-import 'state/app_state.dart';
-import 'state/auth_controller.dart';
-import 'state/data_store.dart';
-import 'state/notes_controller.dart';
-import 'state/settings_controller.dart';
+import 'providers/app_state.dart';
+import 'providers/auth_controller.dart';
+import 'providers/cart_controller.dart';
+import 'providers/data_store.dart';
+import 'providers/notes_controller.dart';
+import 'providers/settings_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStore.init();
+  // The data the app runs on: the demo rows from assets/mock/, plus whatever
+  // has been created on this phone.
+  await MockBackend.instance.init();
 
   runApp(const LocalEyesApp());
 }
@@ -34,7 +36,12 @@ class LocalEyesApp extends StatefulWidget {
 
 class _LocalEyesAppState extends State<LocalEyesApp> {
   final LocalEyesApi _api = LocalEyesApi();
-  final CartBloc _cart = CartBloc();
+  final CartController _cart = CartController();
+
+  /// The navigator a deep link pushes on, since a link arrives without a
+  /// BuildContext.
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  late final DeepLinks _deepLinks = DeepLinks(navigatorKey: _navigatorKey);
 
   late final AppState _appState = AppState(
     onSavedChanged: (Set<String> tourIds, Set<String> localIds) => _api
@@ -54,6 +61,8 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
     super.initState();
     AuthController.instance.addListener(_onAccountChanged);
     _onAccountChanged();
+    // narxoz://store/product/<id> — see lib/data/deep_links.dart.
+    _deepLinks.start();
   }
 
   /// Everything shared follows the account: it is filled when somebody signs
@@ -65,21 +74,21 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
       _appState.clear();
       // What was in the cart was this person's; the next one to sign in on
       // this phone starts with an empty one.
-      _cart.add(const ClearCartEvent());
+      _cart.clear();
       return;
     }
     if (account.id == _hydratedFor) return;
     // A different account on the same phone: the same rule.
-    if (_hydratedFor != null) _cart.add(const ClearCartEvent());
+    if (_hydratedFor != null) _cart.clear();
 
     _hydratedFor = account.id;
     _appState.hydrate(account);
     _api.fetchMyMeetups().then(_appState.setMeetups).catchError(_ignore);
   }
 
-  /// A bookmark that did not reach the server is not worth a dialog: the
-  /// screen already shows what the traveller tapped, and the next change
-  /// sends the whole list again.
+  /// A bookmark the backend refused is not worth a dialog: the screen already
+  /// shows what the traveller tapped, and the next change sends the whole
+  /// list again.
   static void _ignore(Object error) {
     if (error is! ApiException) throw error;
   }
@@ -87,51 +96,46 @@ class _LocalEyesAppState extends State<LocalEyesApp> {
   @override
   void dispose() {
     AuthController.instance.removeListener(_onAccountChanged);
+    _deepLinks.dispose();
     _appState.dispose();
-    _cart.close();
+    _cart.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // The cart and the sign-in form are BLoC; everything else is still a
-    // ChangeNotifier behind `provider`.
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider<CartBloc>.value(value: _cart),
-        BlocProvider<AuthCubit>(create: (BuildContext context) => AuthCubit()),
-      ],
-      child: ChangeNotifierProvider<DataStore>.value(
-        value: DataStore.instance,
-        child: ChangeNotifierProvider<AuthController>.value(
+    // One way to reach state everywhere: every store below is a
+    // ChangeNotifier, and screens read them with `context.watch` in `build`
+    // and `context.read` in a callback.
+    return MultiProvider(
+      providers: <ChangeNotifierProvider<ChangeNotifier>>[
+        ChangeNotifierProvider<DataStore>.value(value: DataStore.instance),
+        ChangeNotifierProvider<AuthController>.value(
           value: AuthController.instance,
-          child: ChangeNotifierProvider<NotesController>.value(
-            value: NotesController.instance,
-            child: ChangeNotifierProvider<SettingsController>.value(
-              value: SettingsController.instance,
-              child: AppScope(
-                notifier: _appState,
-                child: Consumer<SettingsController>(
-                  builder:
-                      (
-                        BuildContext context,
-                        SettingsController settings,
-                        Widget? child,
-                      ) => MaterialApp(
-                        title: 'LocalEyes',
-                        debugShowCheckedModeBanner: false,
-                        // Both themes ship. The switch on the profile wins;
-                        // until it is touched the app follows the phone.
-                        theme: AppTheme.light(),
-                        darkTheme: AppTheme.dark(),
-                        themeMode: settings.themeMode,
-                        home: const AuthGate(),
-                      ),
-                ),
-              ),
-            ),
-          ),
         ),
+        ChangeNotifierProvider<NotesController>.value(
+          value: NotesController.instance,
+        ),
+        ChangeNotifierProvider<SettingsController>.value(
+          value: SettingsController.instance,
+        ),
+        ChangeNotifierProvider<AppState>.value(value: _appState),
+        ChangeNotifierProvider<CartController>.value(value: _cart),
+      ],
+      child: Consumer<SettingsController>(
+        builder:
+            (BuildContext context, SettingsController settings, Widget? child) =>
+                MaterialApp(
+                  title: 'LocalEyes',
+                  debugShowCheckedModeBanner: false,
+                  navigatorKey: _navigatorKey,
+                  // Both themes ship. The switch on the profile wins; until it
+                  // is touched the app follows the phone.
+                  theme: AppTheme.light(),
+                  darkTheme: AppTheme.dark(),
+                  themeMode: settings.themeMode,
+                  home: const AuthGate(),
+                ),
       ),
     );
   }

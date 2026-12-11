@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 
-import '../bloc/cart/cart_bloc.dart';
 import '../core/app_theme.dart';
+import '../providers/cart_controller.dart';
 
 /// The round cart button in the feed's app bar, with the live counter on it.
 ///
-/// It reads [CartBloc] itself instead of taking the count as a parameter, so
-/// no screen has to pass the number down. `buildWhen` narrows it further: the
-/// badge is rebuilt when the number of tours changes and ignores a state that
-/// only changed a date or a group size.
+/// It reads [CartController] itself instead of taking the count as a
+/// parameter, so no screen has to pass the number down. `select` narrows the
+/// subscription to the number: a date or a group size changing rebuilds
+/// nothing here.
 class CartBadgeButton extends StatelessWidget {
   const CartBadgeButton({super.key, required this.onPressed});
 
@@ -17,12 +17,10 @@ class CartBadgeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<CartBloc, CartState>(
-      buildWhen: (CartState previous, CartState current) =>
-          previous.count != current.count,
-      builder: (BuildContext context, CartState cart) =>
-          _button(context, cart.count),
+    final int count = context.select<CartController, int>(
+      (CartController cart) => cart.count,
     );
+    return _button(context, count);
   }
 
   Widget _button(BuildContext context, int count) {

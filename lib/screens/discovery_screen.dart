@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../models/local_person.dart';
 import '../models/tour.dart';
-import '../state/app_state.dart';
-import '../state/auth_controller.dart';
-import '../state/data_store.dart';
-import '../state/settings_controller.dart';
+import '../providers/app_state.dart';
+import '../providers/auth_controller.dart';
+import '../providers/data_store.dart';
+import '../providers/settings_controller.dart';
 import '../widgets/avatar_circle.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/cart_badge_button.dart';
@@ -42,6 +45,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   String _query = '';
   MatchFilters _match = const MatchFilters();
 
+  /// The pause after the last keystroke before the feed is filtered.
+  static const Duration _searchDebounce = Duration(milliseconds: 300);
+  Timer? _debounce;
+
   /// A photograph and an icon for each category the taxonomy ships with.
   static const Map<String, (String, IconData)> _categoryArt =
       <String, (String, IconData)>{
@@ -58,6 +65,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -102,8 +110,14 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     });
   }
 
+  /// Typing does not filter on every letter: the feed waits for a pause, so
+  /// "mountain" rebuilds the list once instead of eight times.
   void _search(String value) {
-    setState(() => _query = value.trim().toLowerCase());
+    _debounce?.cancel();
+    _debounce = Timer(_searchDebounce, () {
+      if (!mounted) return;
+      setState(() => _query = value.trim().toLowerCase());
+    });
   }
 
   Future<void> _openMatchSheet() async {
@@ -116,6 +130,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   }
 
   void _clearFilters() {
+    _debounce?.cancel();
     _searchController.clear();
     setState(() {
       _query = '';
@@ -157,7 +172,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AppState app = AppScope.of(context);
+    final AppState app = context.watch<AppState>();
     final List<Tour> results = _results;
     final bool filtered =
         _query.isNotEmpty || _category != 'All' || !_match.isEmpty;

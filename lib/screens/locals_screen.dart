@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../models/local_person.dart';
-import '../state/app_state.dart';
-import '../state/data_store.dart';
+import '../providers/app_state.dart';
+import '../providers/data_store.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/local_card.dart';
 import '../widgets/photo_header.dart';
@@ -31,6 +34,7 @@ class _LocalsScreenState extends State<LocalsScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -60,14 +64,24 @@ class _LocalsScreenState extends State<LocalsScreen> {
     return found;
   }
 
-  void _search(String value) =>
+  /// The same 300 ms pause as the tour feed: the list is filtered once the
+  /// typing stops, not on every letter.
+  Timer? _debounce;
+
+  void _search(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
       setState(() => _query = value.trim().toLowerCase());
+    });
+  }
 
   void _selectWhen(Availability? value) => setState(() => _when = value);
 
   void _selectInterest(String? value) => setState(() => _interest = value);
 
   void _clearFilters() {
+    _debounce?.cancel();
     _searchController.clear();
     setState(() {
       _query = '';
@@ -102,7 +116,7 @@ class _LocalsScreenState extends State<LocalsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AppState app = AppScope.of(context);
+    final AppState app = context.watch<AppState>();
     final List<LocalPerson> results = _results;
     final int freeToday = DataStore.instance.people
         .where((LocalPerson p) => p.availability == Availability.today)

@@ -10,14 +10,12 @@ import 'data_store.dart';
 /// App-wide state shared by every screen: saved tours, saved locals, the
 /// traveller's interests and the meetups they asked for.
 ///
-/// None of it is invented on the phone any more. [hydrate] fills it from the
-/// account the server returned at sign-in, and every change is written back
-/// through [onSavedChanged] / [onInterestsChanged] — so a bookmark survives a
-/// reinstall and follows the account to another phone.
+/// [hydrate] fills it from the account that signed in, and every change is
+/// written back through [onSavedChanged] / [onInterestsChanged] — so a
+/// bookmark belongs to the account, not to the screen that made it.
 ///
-/// The cart is deliberately not here — it lives in `CartBloc` and reaches the
-/// tree through `BlocProvider`, so there is exactly one object that knows
-/// what has been added.
+/// The cart is deliberately not here — it lives in `CartController`, so there
+/// is exactly one object that knows what has been added.
 class AppState extends ChangeNotifier {
   AppState({this.onSavedChanged, this.onInterestsChanged});
 
@@ -132,20 +130,4 @@ class AppState extends ChangeNotifier {
   bool hasPendingMeetupWith(String localId) => _meetups.any(
     (Meetup m) => m.localId == localId && m.status == MeetupStatus.pending,
   );
-}
-
-/// Makes [AppState] available to the whole widget tree without a state package.
-class AppScope extends InheritedNotifier<AppState> {
-  const AppScope({
-    super.key,
-    required AppState super.notifier,
-    required super.child,
-  });
-
-  static AppState of(BuildContext context) {
-    final AppScope? scope = context
-        .dependOnInheritedWidgetOfExactType<AppScope>();
-    assert(scope != null, 'No AppScope found above this widget');
-    return scope!.notifier!;
-  }
 }

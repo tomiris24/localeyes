@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../data/analytics.dart';
-import '../data/api_client.dart';
+import '../data/mock_backend.dart';
 import '../models/local_person.dart';
-import '../state/app_state.dart';
+import '../providers/app_state.dart';
 import '../models/meetup.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import '../widgets/hangout_row.dart';
 import '../widgets/section_header.dart';
 
@@ -72,7 +73,8 @@ class _MeetupRequestScreenState extends State<MeetupRequestScreen> {
       return;
     }
 
-    final AppState app = AppScope.of(context);
+    // `read`: this runs on a tap, not in `build`.
+    final AppState app = context.read<AppState>();
     final NavigatorState navigator = Navigator.of(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final String message = _messageController.text.trim();

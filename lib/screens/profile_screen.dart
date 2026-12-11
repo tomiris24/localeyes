@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
-import '../data/api_client.dart';
+import '../data/mock_backend.dart';
 import '../data/localeyes_api.dart';
 import '../models/booking.dart';
 import '../models/account.dart';
 import '../models/guide.dart';
 import '../models/tour.dart';
-import '../state/app_state.dart';
-import '../state/auth_controller.dart';
-import '../state/data_store.dart';
-import '../state/notes_controller.dart';
-import '../state/settings_controller.dart';
+import '../providers/app_state.dart';
+import '../providers/auth_controller.dart';
+import '../providers/data_store.dart';
+import '../providers/notes_controller.dart';
+import '../providers/settings_controller.dart';
 import '../widgets/avatar_circle.dart';
 import '../widgets/photo_header.dart';
 import '../widgets/section_header.dart';
@@ -167,7 +167,7 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppState app = AppScope.of(context);
+    final AppState app = context.watch<AppState>();
     final AuthController auth = context.watch<AuthController>();
     final SettingsController settings = context.watch<SettingsController>();
     final NotesController notes = context.watch<NotesController>();

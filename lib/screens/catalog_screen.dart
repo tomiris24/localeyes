@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
-import '../data/api_client.dart';
+import '../data/mock_backend.dart';
 import '../models/catalog_item.dart';
-import '../state/data_store.dart';
+import '../providers/data_store.dart';
 import '../widgets/catalog_grid_card.dart';
 import '../widgets/catalog_list_tile.dart';
 import '../widgets/empty_state.dart';

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
-import '../state/auth_controller.dart';
+import '../providers/auth_controller.dart';
 import 'auth_screen.dart';
 import 'startup_gate.dart';
 

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../models/guide.dart';
 import '../models/tour.dart';
-import '../state/app_state.dart';
-import '../state/data_store.dart';
+import '../providers/app_state.dart';
+import '../providers/data_store.dart';
 import '../widgets/avatar_circle.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/rating_stars.dart';
@@ -30,7 +31,7 @@ class GuideProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppState app = AppScope.of(context);
+    final AppState app = context.watch<AppState>();
     final TextTheme text = Theme.of(context).textTheme;
     final List<Tour> tours = DataStore.instance.tours
         .where(

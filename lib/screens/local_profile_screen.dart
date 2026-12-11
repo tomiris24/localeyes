@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../models/local_person.dart';
 import '../models/spot.dart';
-import '../state/app_state.dart';
-import '../state/data_store.dart';
+import '../providers/app_state.dart';
+import '../providers/data_store.dart';
 import '../widgets/avatar_circle.dart';
 import '../widgets/availability_pill.dart';
 import '../widgets/hangout_row.dart';
@@ -33,7 +34,7 @@ class LocalProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppState app = AppScope.of(context);
+    final AppState app = context.watch<AppState>();
     final TextTheme text = Theme.of(context).textTheme;
     final List<Spot> theirSpots = DataStore.instance.spotsBy(person.id);
     final bool pending = app.hasPendingMeetupWith(person.id);

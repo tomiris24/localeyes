@@ -1,11 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 
-import '../bloc/auth/auth_cubit.dart';
 import '../core/app_theme.dart';
 import '../models/account.dart';
-import '../state/auth_controller.dart';
+import '../providers/auth_controller.dart';
 import '../widgets/brand_mark.dart';
 import 'forgot_password_sheet.dart';
 import 'policy_screen.dart';
@@ -21,9 +20,9 @@ enum AuthMode { signIn, register }
 /// [Form] and one set of validators — only the extra sign-up fields come and
 /// go, so there is one place where a field's rule is written.
 ///
-/// The form is driven by [AuthCubit] through a `BlocConsumer`: `listener`
-/// does what happens once (the red SnackBar, the switch to the sign-in form),
-/// `builder` only draws the state it is handed.
+/// The form is driven by [AuthController]: it holds the session, whether a
+/// call is in flight and the last message the backend refused with, so this
+/// screen only draws them and reacts to what [_submit] gets back.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, this.initialMode});
 
@@ -62,11 +61,11 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
-    // Signing out leaves the cubit on its last answer. Clear it after the
-    // first frame — emitting during a build is an error — so the form comes
-    // back blank instead of showing the old red line.
+    // Signing out leaves the last refusal on the controller. Clear it after
+    // the first frame — notifying during a build is an error — so the form
+    // comes back blank instead of showing the old red line.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<AuthCubit>().reset();
+      if (mounted) context.read<AuthController>().clearError();
     });
   }
 
@@ -136,71 +135,64 @@ class _AuthScreenState extends State<AuthScreen> {
       _autovalidate = AutovalidateMode.disabled;
       _confirmController.clear();
     });
-    context.read<AuthCubit>().reset();
+    context.read<AuthController>().clearError();
   }
 
-  void _submit() {
+  /// Validate, ask the controller, then react to the one answer it gives.
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) {
       setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
       return;
     }
 
-    final AuthCubit auth = context.read<AuthCubit>();
+    final AuthController auth = context.read<AuthController>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final String email = _emailController.text.trim();
 
-    // Nothing is awaited here: the cubit emits loading, then success or the
-    // error, and the listener below reacts to whichever arrives.
-    if (_isRegister) {
-      auth.register(
-        name: _nameController.text.trim(),
-        email: email,
-        password: _passwordController.text,
-        role: _role,
-      );
-    } else {
-      auth.login(email: email, password: _passwordController.text);
-    }
-  }
+    final bool ok = _isRegister
+        ? await auth.register(
+            name: _nameController.text.trim(),
+            email: email,
+            password: _passwordController.text,
+            role: _role,
+          )
+        : await auth.signIn(email: email, password: _passwordController.text);
+    if (!mounted) return;
 
-  /// The side-effects — everything that happens *once* when the state
-  /// changes, and nothing that is drawn.
-  void _onAuthState(BuildContext context, AuthState state) {
-    if (state is AuthError) {
-      ScaffoldMessenger.of(context)
+    if (ok) {
+      // The route is the gate's job: [AuthController] has just flipped to
+      // signed in, so `AuthGate` swaps this screen for the app by itself.
+      messenger
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: context.palette.error,
-            content: Text(state.message),
+            content: Text(
+              'Welcome, ${(auth.account?.name ?? '').split(' ').first}',
+            ),
           ),
         );
-
-      // The one failure worth more than a red line: the account is already
-      // there, so there is nothing to create — show the sign-in form with the
-      // email already in it.
-      if (state.code == 'email_taken') {
-        setState(() {
-          _mode = AuthMode.signIn;
-          _autovalidate = AutovalidateMode.disabled;
-          _passwordController.clear();
-          _confirmController.clear();
-        });
-      }
       return;
     }
 
-    if (state is AuthSuccess) {
-      // The route is the gate's job: [AuthController] has just flipped to
-      // signed in, so `AuthGate` swaps this screen for the app by itself —
-      // this greeting rides on the messenger above both of them.
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Welcome, ${state.username.split(' ').first}'),
-          ),
-        );
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: context.palette.error,
+          content: Text(auth.error ?? 'Something went wrong. Try again.'),
+        ),
+      );
+
+    // The one failure worth more than a red line: the account is already
+    // there, so there is nothing to create — show the sign-in form instead.
+    if (auth.errorCode == 'email_taken') {
+      setState(() {
+        _mode = AuthMode.signIn;
+        _autovalidate = AutovalidateMode.disabled;
+        _passwordController.clear();
+        _confirmController.clear();
+      });
     }
   }
 
@@ -214,13 +206,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<AuthCubit, AuthState>(
-      listener: _onAuthState,
-      builder: (BuildContext context, AuthState state) => _form(context, state),
-    );
+    return _form(context);
   }
 
-  Widget _form(BuildContext context, AuthState state) {
+  Widget _form(BuildContext context) {
     return Scaffold(
       // The sheet's colour, so the page has nothing to show beneath the form
       // once the photograph has scrolled away.
@@ -251,7 +240,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       constraints: BoxConstraints(minHeight: hero),
                       child: _hero(context, dip),
                     ),
-                    Expanded(child: _sheet(context, state)),
+                    Expanded(child: _sheet(context)),
                   ],
                 ),
               ),
@@ -343,7 +332,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   /// The white sheet with the form, curved where it meets the photograph.
-  Widget _sheet(BuildContext context, AuthState state) {
+  Widget _sheet(BuildContext context) {
     // The sheet is as tall as what is left under the photograph. Logging in
     // needs fewer fields than signing up, so the form is laid out against the
     // full height and the "New here?" line sits on the bottom edge instead of
@@ -370,8 +359,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 // The same message the SnackBar carried, but this
                 // one stays until the next attempt.
-                if (state is AuthError) ...<Widget>[
-                  _ServerMessage(message: state.message),
+                if (context.watch<AuthController>().error case final String message) ...<Widget>[
+                  _ServerMessage(message: message),
                   const SizedBox(height: AppSpacing.md),
                 ],
                 if (_isRegister) ...<Widget>[
@@ -421,7 +410,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   _roleToggle(context),
                 ],
                 const SizedBox(height: AppSpacing.lg),
-                _primaryButton(context, state),
+                _primaryButton(context),
                 if (!_isRegister) _forgotLine(context),
                 const SizedBox(height: AppSpacing.lg),
                 if (_isRegister) _consentLine(context),
@@ -625,11 +614,12 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  Widget _primaryButton(BuildContext context, AuthState state) {
+  Widget _primaryButton(BuildContext context) {
+    final bool busy = context.watch<AuthController>().isBusy;
     return SizedBox(
       height: 58,
       child: ElevatedButton(
-        onPressed: state.isBusy ? null : _submit,
+        onPressed: busy ? null : _submit,
         style: ElevatedButton.styleFrom(
           backgroundColor: context.palette.brandDeep,
           foregroundColor: Colors.white,
@@ -637,7 +627,7 @@ class _AuthScreenState extends State<AuthScreen> {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.pillAll),
         ),
-        child: state.isBusy
+        child: busy
             ? const SizedBox(
                 height: 22,
                 width: 22,

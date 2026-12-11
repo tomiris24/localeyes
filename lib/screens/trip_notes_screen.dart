@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
 import '../models/note_item.dart';
-import '../state/notes_controller.dart';
+import '../providers/notes_controller.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/section_header.dart';
 

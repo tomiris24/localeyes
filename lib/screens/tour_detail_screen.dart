@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 
-import '../bloc/cart/cart_bloc.dart';
 import '../core/app_theme.dart';
 import '../data/analytics.dart';
 import '../models/cart_item.dart';
 import '../models/review.dart';
 import '../models/tour.dart';
-import '../state/app_state.dart';
+import '../providers/app_state.dart';
+import '../providers/cart_controller.dart';
 import '../widgets/avatar_circle.dart';
 import '../widgets/booking_bar.dart';
 import '../widgets/cover_header.dart';
@@ -80,17 +80,15 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   void _selectDate(String date) => setState(() => _selectedDate = date);
 
   void _toggleSaved() {
-    final bool nowSaved = AppScope.of(context).toggleSaved(_tour.id);
+    final bool nowSaved = context.read<AppState>().toggleSaved(_tour.id);
     _showMessage(nowSaved ? 'Saved to your list' : 'Removed from your list');
   }
 
   void _addToCart() {
-    // `read`: a callback only dispatches the event; the bar above rebuilds
-    // from the state the bloc emits.
-    context.read<CartBloc>().add(
-      AddTourEvent(
-        CartItem(tourId: _tour.id, guests: _guests, date: _selectedDate),
-      ),
+    // `read`: a callback only calls a method; the bar above rebuilds from the
+    // store.
+    context.read<CartController>().add(
+      CartItem(tourId: _tour.id, guests: _guests, date: _selectedDate),
     );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -116,12 +114,12 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AppState app = AppScope.of(context);
+    final AppState app = context.watch<AppState>();
     final bool isSaved = app.isSaved(_tour.id);
     // One boolean out of the cart: the bar says "Add to cart" or "Update cart"
     // and follows a removal made on the cart screen.
-    final bool inCart = context.select<CartBloc, bool>(
-      (CartBloc cart) => cart.state.contains(_tour.id),
+    final bool inCart = context.select<CartController, bool>(
+      (CartController cart) => cart.contains(_tour.id),
     );
 
     return Scaffold(
