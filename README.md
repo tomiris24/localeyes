@@ -265,7 +265,7 @@ meetup requests still live in `AppState` behind the `InheritedNotifier`.
 
 ## Layout and responsiveness
 
-* `Stack` — cover photo, gradients, share button and the bookmark badge
+* `Stack` — cover photo, gradients and the bookmark badge
   (`lib/widgets/cover_header.dart`), and the price badge on every card.
 * `Row` + `Expanded` — title next to price, rating next to duration, and the
   sticky bar where the main button takes all the remaining width
@@ -291,7 +291,7 @@ screens, `test/catalog_test.dart` checks both catalog views at 320×568,
 
 ```
 flutter test
-# 148 tests passed
+# 184 tests passed
 flutter analyze
 # No issues found
 ```
@@ -418,6 +418,7 @@ the same switch flips back, with no navigation of its own.
 | `POST /api/auth/register` | one account per email — a taken one comes back as `409 email_taken` |
 | `POST /api/auth/login` | the same answer for an unknown email and a wrong password, so the endpoint does not leak who is registered |
 | `GET /api/auth/me` | is this token still good? |
+| `POST /api/auth/forgot`, `POST /api/auth/reset` | a six-digit code is mailed to the address and expires in 30 minutes; the answer is the same whether or not the address has an account |
 
 Passwords are stored as a bcrypt hash and never leave the server; the app
 keeps only the JWT, in `SharedPreferences`. When the server answers
@@ -539,9 +540,10 @@ the next change sends the whole list again.
 
 ## The backend
 
-`server/` is a small Node + Express API over MongoDB. Five collections —
-tours, locals, spots, catalog, taxonomy — plus the meetup requests the form
-sends.
+`server/` is a small Node + Express API over MongoDB: tours, locals, spots,
+catalog and taxonomy, plus the collections the product writes into — accounts,
+bookings, meetup requests, messages, plan claims, usage events, password reset
+codes and app feedback.
 
 | Endpoint | What it answers |
 | --- | --- |
@@ -565,6 +567,10 @@ sends.
 | `GET /api/chats`, `GET/POST /api/chats/:peerId` | the conversation between two accounts |
 | `POST /api/uploads` | a guide's own photograph, served back from `/uploads/…` |
 | `PATCH /api/meetups/:id` | the local accepts or declines |
+| `GET /api/plans`, `POST /api/plans/request` | the tiers, and a guide's "I have paid" claim — it grants nothing until a transfer is matched by hand |
+| `POST /api/feedback`, `GET /api/feedback/mine` | what somebody thinks of the app itself, kept apart from tour reviews and never shown to a guide |
+| `POST /api/events`, `GET /api/events/summary` | the usage funnel, from our own labels |
+| `GET /api/admin/panel`, `/users`, `/summary` | the register of accounts, paying guides, plan history and app feedback — behind `ADMIN_KEY`, and a 404 without it |
 
 The guide rides inside the tour document: every screen that shows a tour also
 shows its guide, so one read answers the whole detail screen.

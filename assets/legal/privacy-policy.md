@@ -27,6 +27,11 @@ exactly what, why, who can see it, and how to get rid of it.
 - **What you publish** — a tour, if you are a guide, or a "meet a local"
   profile, including anything you write in it. These are public inside the
   app by design.
+- **What you tell us about the app** — the text you send from *Messages →
+  LocalEyes team* and the stars, if you gave any, with your name, address and
+  whether you travel or guide. It is read by the two of us who built
+  LocalEyes, so that we can answer you. No other user sees it, and it is
+  never attached to a guide's tour or to a review.
 - **Usage events** — short labels such as `tour_viewed` or
   `booking_requested`, with your account id. No message text and no email
   address. We use them to see which parts of the app are used.
