@@ -40,6 +40,7 @@ class DiscoveryScreen extends StatefulWidget {
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scroll = ScrollController();
 
   String _category = 'All';
   String _query = '';
@@ -67,7 +68,19 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   void dispose() {
     _debounce?.cancel();
     _searchController.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  /// The search view drops the blocks above the results, so the list is
+  /// brought back to the top rather than left wherever it was scrolled to.
+  void _backToTop() {
+    if (!_scroll.hasClients || _scroll.offset == 0) return;
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   List<Tour> get _results {
@@ -108,6 +121,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       _category = _category == category ? 'All' : category;
       _match = const MatchFilters();
     });
+    _backToTop();
   }
 
   /// Typing does not filter on every letter: the feed waits for a pause, so
@@ -117,6 +131,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     _debounce = Timer(_searchDebounce, () {
       if (!mounted) return;
       setState(() => _query = value.trim().toLowerCase());
+      _backToTop();
     });
   }
 
@@ -186,24 +201,58 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             constraints: const BoxConstraints(
               maxWidth: AppSpacing.maxContentWidth,
             ),
+            // Browsing shows the whole home page; searching collapses it, so
+            // what was typed and what was found stay on the same screen.
             child: ListView(
+              controller: _scroll,
               padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+              // Every block is keyed: the list gets shorter when a search
+              // starts, and without a key Flutter would match the children by
+              // position and rebuild the search field — losing the keyboard
+              // in the middle of typing.
               children: <Widget>[
-                _topBar(context),
-                _greeting(context),
-                _searchRow(context),
-                const SizedBox(height: AppSpacing.lg),
-                _buddiesBanner(context),
-                const SizedBox(height: AppSpacing.xl),
-                _popularNearby(context),
-                const SizedBox(height: AppSpacing.xl),
-                _moreInApp(context),
-                const SizedBox(height: AppSpacing.xl),
-                if (!filtered) ...<Widget>[
-                  _forYou(context, app),
-                  const SizedBox(height: AppSpacing.sm),
+                KeyedSubtree(key: const ValueKey<String>('top'), child: _topBar(context)),
+                if (!filtered)
+                  KeyedSubtree(
+                    key: const ValueKey<String>('greeting'),
+                    child: _greeting(context),
+                  ),
+                KeyedSubtree(
+                  key: const ValueKey<String>('search'),
+                  child: _searchRow(context),
+                ),
+                const SizedBox(key: ValueKey<String>('gap'), height: AppSpacing.lg),
+                if (filtered) ...<Widget>[
+                  KeyedSubtree(
+                    key: const ValueKey<String>('chips'),
+                    child: _categoryChips(context),
+                  ),
+                  const SizedBox(
+                    key: ValueKey<String>('chips-gap'),
+                    height: AppSpacing.lg,
+                  ),
+                ] else ...<Widget>[
+                  KeyedSubtree(
+                    key: const ValueKey<String>('home'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        _buddiesBanner(context),
+                        const SizedBox(height: AppSpacing.xl),
+                        _popularNearby(context),
+                        const SizedBox(height: AppSpacing.xl),
+                        _moreInApp(context),
+                        const SizedBox(height: AppSpacing.xl),
+                        _forYou(context, app),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                    ),
+                  ),
                 ],
-                _tours(context, app, results, filtered),
+                KeyedSubtree(
+                  key: const ValueKey<String>('tours'),
+                  child: _tours(context, app, results, filtered),
+                ),
               ],
             ),
           ),
@@ -476,6 +525,33 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// The categories as pills — what replaces the big cards while a search or
+  /// a filter is on, so switching category does not mean clearing first.
+  Widget _categoryChips(BuildContext context) {
+    final List<String> categories = <String>[
+      'All',
+      ...DataStore.instance.categories.where((String c) => c != 'All'),
+    ];
+
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        itemCount: categories.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (BuildContext context, int index) {
+          final String category = categories[index];
+          return _FilterChip(
+            label: category,
+            selected: _category == category,
+            onTap: () => _selectCategory(category),
+          );
+        },
+      ),
     );
   }
 
@@ -1013,6 +1089,49 @@ class _FreePill extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One category pill in the search view.
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = context.palette;
+
+    return Material(
+      color: selected ? palette.brandDeep : palette.surface,
+      shape: StadiumBorder(
+        side: selected ? BorderSide.none : BorderSide(color: palette.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : palette.ink,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
